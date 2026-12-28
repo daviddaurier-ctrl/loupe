@@ -1,0 +1,5 @@
+perso.json
+modeles/*.onnx
+journal_loupe.txt
+__pycache__/
+.DS_Store

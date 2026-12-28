@@ -1,0 +1,1452 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Loupe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ---------- Loupe : sobriété Apple, signature néon ---------- */
+  :root{
+    color-scheme:light dark;
+    --fond:#161618; --contenu:#1B1B1E; --barre:rgba(32,32,36,.72); --surface:#232327; --surface2:#2D2D32; --survol:rgba(255,255,255,.06);
+    --trait:rgba(255,255,255,.08); --trait-fort:rgba(255,255,255,.16);
+    --texte:#F5F5F7; --doux:rgba(235,235,245,.66); --discret:rgba(235,235,245,.46);
+    --bleu:#0A84FF; --cyan:#5AC8F5; --violet:#BF5AF2; --rose:#FF375F; --vert:#30D158; --orange:#FF9F0A; --indigo:#5E5CE6; --corail:#FF6482;
+    --neon:linear-gradient(90deg,#5AC8F5,#BF5AF2 55%,#FF375F);
+    --accent:var(--cyan); --sur-accent:#04121A; --ombre:0 10px 40px rgba(0,0,0,.45);
+    --nav:220px; --verre:saturate(180%) blur(22px);
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --fond:#F2F2F7; --contenu:#FFFFFF; --barre:rgba(246,246,250,.78); --surface:#F5F5F7; --surface2:#E9E9EE; --survol:rgba(0,0,0,.045);
+      --trait:rgba(0,0,0,.08); --trait-fort:rgba(0,0,0,.16);
+      --texte:#1D1D1F; --doux:rgba(60,60,67,.72); --discret:rgba(60,60,67,.52);
+      --bleu:#007AFF; --cyan:#0A9FD8; --violet:#AF52DE; --rose:#FF2D55; --vert:#28A745; --orange:#F08A00; --indigo:#5856D6; --corail:#FF3B6B;
+      --neon:linear-gradient(90deg,#32ADE6,#AF52DE 55%,#FF2D55);
+      --sur-accent:#FFFFFF; --ombre:0 10px 40px rgba(0,0,0,.14);
+    }
+  }
+  body[data-mode="chrono"]{--accent:var(--orange)} body[data-mode="carte"]{--accent:var(--vert)}
+  body[data-mode="personnes"],body[data-mode="visages"]{--accent:var(--violet)} body[data-mode="favoris"]{--accent:var(--corail)}
+  body[data-mode="taille"]{--accent:var(--indigo)} body[data-mode="completer"]{--accent:var(--cyan)} body[data-mode="doublons"]{--accent:var(--rose)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--contenu);color:var(--texte);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Helvetica Neue",sans-serif;
+    overflow-x:hidden;-webkit-font-smoothing:antialiased;letter-spacing:-.003em}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid color-mix(in srgb,var(--bleu) 55%,transparent);outline-offset:1px;border-radius:6px}
+  .fond{display:none}
+
+  /* ---------- barre latérale (comme le Finder ou Photos) ---------- */
+  #nav{position:fixed;left:0;top:0;bottom:0;width:var(--nav);z-index:20;display:flex;flex-direction:column;gap:1px;padding:14px 10px;
+    background:var(--barre);-webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);border-right:1px solid var(--trait)}
+  .logo{display:flex;align-items:center;gap:9px;margin:2px 8px 16px;color:var(--texte)}
+  .logo svg{width:28px;height:28px;flex:none;filter:drop-shadow(0 0 6px rgba(191,90,242,.35))}
+  .logo span{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .rubrique{margin:12px 10px 4px;font-size:11px;font-weight:600;color:var(--discret)}
+  .onglet{position:relative;display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border:0;border-radius:7px;background:none;
+    color:var(--texte);cursor:pointer;font-size:13.5px;text-align:left;transition:background .15s}
+  .onglet svg{width:18px;height:18px;flex:none;stroke:var(--c);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .onglet:hover{background:var(--survol)}
+  .onglet[aria-current="page"]{background:color-mix(in srgb,var(--c) 18%,transparent);font-weight:600}
+  .onglet[aria-current="page"]::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--c);box-shadow:0 0 10px var(--c)}
+  .onglet .compte{margin-left:auto;min-width:20px;padding:0 6px;border-radius:10px;background:var(--surface2);color:var(--doux);font-size:11px;line-height:18px;text-align:center;display:none;font-variant-numeric:tabular-nums}
+  .onglet .compte.on{display:block}
+  #nav .bas{margin-top:auto}
+  #onglet-plus,#menu-plus{display:none}
+
+  /* ---------- en-tête sur une ligne ---------- */
+  #app{margin-left:var(--nav);min-height:100vh}
+  header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:56px;padding:0 24px;
+    background:color-mix(in srgb,var(--contenu) 82%,transparent);-webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);border-bottom:1px solid var(--trait)}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--neon);opacity:.55}
+  form#f{flex:0 1 420px;min-width:0;position:relative;display:flex}
+  #q{flex:1;min-width:0;width:100%;height:32px;padding:0 30px 0 32px;border-radius:8px;border:1px solid transparent;background:var(--surface2);font-size:14px;outline:none;transition:box-shadow .15s,background .15s}
+  #q::placeholder{color:var(--discret)}
+  #q:focus{background:var(--contenu);border-color:var(--bleu);box-shadow:0 0 0 3px color-mix(in srgb,var(--bleu) 30%,transparent)}
+  form#f .loupe{position:absolute;left:10px;top:8px;width:16px;height:16px;stroke:var(--discret);fill:none;stroke-width:2;pointer-events:none}
+  #effacer{position:absolute;right:7px;top:8px;width:16px;height:16px;border-radius:50%;border:0;padding:0;background:var(--discret);color:var(--contenu);font-size:11px;line-height:16px;cursor:pointer;display:none}
+  #q:not(:placeholder-shown) ~ #effacer{display:block}
+  form#f > button[type=submit]{display:none}
+  #annees{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
+  #annees::-webkit-scrollbar{display:none}
+  .an{flex:none;height:26px;padding:0 10px;font-size:12.5px;font-variant-numeric:tabular-nums;border-radius:13px;cursor:pointer;color:var(--doux);border:0;background:none;transition:background .15s,color .15s}
+  .an:hover{background:var(--survol);color:var(--texte)}
+  .an[aria-pressed="true"]{color:var(--sur-accent);background:var(--accent)}
+  #outils-mode{display:flex;gap:8px;align-items:center}
+  #legende{display:flex;align-items:baseline;gap:12px;padding:18px 24px 2px}
+  #titre{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em;white-space:nowrap}
+  #info{font-size:13px;color:var(--doux);min-height:18px}
+  #info b{color:var(--texte);font-weight:600} #info .acc{color:var(--accent)}
+
+  /* ---------- boutons ---------- */
+  .btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--trait-fort);background:var(--surface);
+    font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+  .btn:hover{background:var(--surface2)} .btn:active{transform:scale(.97)}
+  .btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .btn.plein{background:var(--bleu);border-color:transparent;color:#fff}
+  .btn.plein:hover{filter:brightness(1.08)}
+  .btn.danger{color:var(--rose);border-color:color-mix(in srgb,var(--rose) 45%,transparent)}
+  .btn.danger:hover{background:var(--rose);color:#fff}
+  .btn:disabled{opacity:.4;cursor:default;transform:none}
+  #btn-choix[aria-pressed="true"]{background:var(--bleu);border-color:transparent;color:#fff}
+  body[data-mode="personnes"] #btn-choix{display:none}
+  .seg{display:inline-flex;padding:2px;border-radius:8px;background:var(--surface2)}
+  .seg button{height:24px;padding:0 10px;border:0;border-radius:6px;background:none;font-size:12.5px;cursor:pointer;color:var(--doux)}
+  .seg button[aria-pressed="true"]{background:var(--contenu);color:var(--texte);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  select.choix{height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--trait-fort);background:var(--surface);font-size:13px}
+
+  /* ---------- grille au format des photos ---------- */
+  main{padding:8px 24px 120px;user-select:none;-webkit-user-select:none}
+  main.entre,#sur-grille.entre{animation:fondu .28s ease-out}
+  @keyframes fondu{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .section{margin:4px 0 10px}
+  .entete{position:sticky;top:56px;z-index:4;display:flex;align-items:baseline;gap:10px;padding:12px 0 8px;background:color-mix(in srgb,var(--contenu) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .entete h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .entete small{color:var(--doux);font-size:13px}
+  .entete .tout{margin-left:auto;font-size:13px;color:var(--bleu);background:none;border:0;cursor:pointer}
+  .bloc{margin-bottom:12px}
+  .bloc-titre{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12.5px;color:var(--doux)}
+  .bloc-titre b{color:var(--texte);font-weight:600}
+  .bloc.groupe{padding:10px;border-radius:12px;background:var(--surface);border:1px solid var(--trait)}
+  .ligne{display:flex;gap:3px;margin-bottom:3px}
+  .tuile{position:relative;flex:none;border-radius:4px;overflow:hidden;background:var(--surface2);cursor:zoom-in;transition:transform .15s}
+  .tuile::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,var(--survol) 50%,transparent 70%) 0 0/200% 100%;animation:brille 1.6s linear infinite}
+  .tuile.ok::before{display:none}
+  @keyframes brille{to{background-position:-200% 0}}
+  .tuile img{width:100%;height:100%;display:block;object-fit:cover;opacity:0;transition:opacity .35s,transform .25s}
+  .tuile.ok img{opacity:1}
+  .tuile.err{display:flex;align-items:center;justify-content:center;color:var(--discret);font-size:12px}
+  .tuile:hover img{filter:brightness(1.06)}
+  .tuile .voile{position:absolute;inset:0 0 auto 0;padding:7px 38px 20px 40px;font-size:11.5px;color:#fff;background:linear-gradient(rgba(0,0,0,.5),transparent);
+    opacity:0;transition:opacity .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  .tuile:hover .voile{opacity:1}
+  .tuile .date{position:absolute;left:6px;bottom:6px;display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600;color:#fff;
+    font-variant-numeric:tabular-nums;white-space:nowrap;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
+  .tuile .coeur{flex:none;width:11px;height:11px;fill:#FF6482}
+  .tuile .sel{position:absolute;top:7px;left:7px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);
+    box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:pointer;opacity:0;transition:opacity .12s,transform .12s;padding:0;z-index:2}
+  .tuile .sel::before{content:"";position:absolute;inset:-10px}
+  .tuile .sel:hover{transform:scale(1.1)}
+  .tuile:hover .sel,body.mode-sel .tuile .sel,body.choix-actif .tuile .sel{opacity:1}
+  body.choix-actif .tuile{cursor:pointer}
+  .tuile.choisie img{transform:scale(.92);border-radius:4px}
+  .tuile.choisie{background:color-mix(in srgb,var(--bleu) 22%,var(--surface2))}
+  .tuile.choisie .sel{background:var(--bleu);border-color:#fff}
+  .tuile.choisie .sel::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:12px;border:solid #fff;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+  .tuile .poub{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:7px;border:0;background:rgba(0,0,0,.45);cursor:pointer;opacity:0;
+    display:flex;align-items:center;justify-content:center;transition:opacity .12s,background .12s;padding:0;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .tuile:hover .poub{opacity:1} .tuile .poub:hover{background:var(--rose)}
+  .tuile .poub svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tuile .badge{position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600;color:#fff;background:rgba(0,0,0,.42);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-variant-numeric:tabular-nums}
+  .tuile.gardee{box-shadow:0 0 0 2px var(--vert)} .tuile .badge.garde{background:var(--vert);color:#04150A}
+  .tuile .lecture{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(0,0,0,.4);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .tuile .lecture::after{content:"";margin-left:3px;border:7px solid transparent;border-left:11px solid #fff;border-right:0}
+  .tuile.part{animation:part .28s forwards} @keyframes part{to{opacity:0;transform:scale(.9)}}
+  #lasso{position:fixed;z-index:15;border:1px solid var(--bleu);background:color-mix(in srgb,var(--bleu) 14%,transparent);border-radius:3px;pointer-events:none;display:none}
+
+  /* ---------- états vides ---------- */
+  .vide{max-width:560px;margin:80px auto;text-align:center;color:var(--doux);font-size:15px}
+  .vide h2{color:var(--texte);font-size:21px;font-weight:700;margin:18px 0 6px;letter-spacing:-.01em}
+  .vide p{margin:6px 0}
+  .vide .exemples{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:22px}
+  .vide .exemples button{height:30px;padding:0 14px;border-radius:15px;border:1px solid var(--trait-fort);background:var(--surface);cursor:pointer;font-size:13.5px}
+  .vide .exemples button:hover{border-color:var(--bleu);color:var(--bleu)}
+  .illus{width:96px;height:96px;margin:0 auto;display:block}
+  .illus .verre{fill:color-mix(in srgb,var(--cyan) 10%,transparent)}
+  .illus .anneau{fill:none;stroke:url(#ln);stroke-width:5}
+  .illus .manche{stroke:url(#ln);stroke-width:8;stroke-linecap:round}
+  .illus .reflet{fill:none;stroke:var(--texte);stroke-opacity:.35;stroke-width:3;stroke-linecap:round}
+  .illus.cherche{animation:cherche 2.4s ease-in-out infinite;transform-origin:50% 50%}
+  @keyframes cherche{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(6px,-4px) rotate(6deg)}75%{transform:translate(-6px,3px) rotate(-6deg)}}
+  .illus{filter:drop-shadow(0 0 14px rgba(191,90,242,.35))}
+
+  /* ---------- chronologie ---------- */
+  #sur-grille:not(:empty){padding:10px 24px 0}
+  #frise{display:flex;gap:18px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
+  .an-frise{flex:none}
+  .an-frise > button{display:block;margin-bottom:6px;border:0;background:none;font-size:12px;font-weight:600;color:var(--doux);cursor:pointer;padding:0}
+  .an-frise > button:hover{color:var(--orange)}
+  .barres{display:flex;align-items:flex-end;gap:2px;height:44px}
+  .barres button{width:8px;border:0;border-radius:2px;background:var(--trait-fort);cursor:pointer;padding:0;min-height:3px;transition:background .15s}
+  .barres button:hover,.barres button[aria-pressed="true"]{background:var(--orange);box-shadow:0 0 8px color-mix(in srgb,var(--orange) 60%,transparent)}
+  .barres button.zero{background:var(--trait);cursor:default}
+
+  /* ---------- personnes ---------- */
+  .personnes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:18px 12px;padding-top:6px}
+  .perso{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px}
+  .perso .vis{width:104px;height:104px;border-radius:50%;object-fit:cover;cursor:pointer;background:var(--surface2);transition:transform .15s,box-shadow .15s;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .perso .vis:hover{transform:scale(1.04);box-shadow:0 0 0 3px var(--violet),0 0 18px color-mix(in srgb,var(--violet) 50%,transparent)}
+  .perso .nom{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:13.5px;font-weight:600;border:0;background:none;cursor:pointer;padding:2px 6px;border-radius:6px;max-width:100%}
+  .perso .nom span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .perso .nom:hover{background:var(--survol)} .perso .nom.sans-nom{color:var(--bleu);font-weight:500}
+  .perso .nom svg{flex:none;width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;opacity:.6}
+  .perso input{width:124px;text-align:center;font-size:13.5px;background:var(--contenu);border:1px solid var(--bleu);border-radius:6px;padding:3px 4px;outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--bleu) 30%,transparent)}
+  .perso .nb{font-size:12px;color:var(--discret)}
+  .perso .verif{border:0;background:none;color:var(--discret);font-size:11.5px;cursor:pointer;padding:0}
+  .perso .verif:hover{color:var(--bleu)}
+
+  /* ---------- carte ---------- */
+  #zone-carte{isolation:isolate;z-index:0;display:none;margin:12px 24px 0;height:50vh;min-height:300px;border-radius:12px;overflow:hidden;position:relative;border:1px solid var(--trait)}
+  body[data-mode="carte"] #zone-carte{display:block}
+  #carte{width:100%;height:100%;background:var(--surface2)}
+  .leaflet-container{font-family:inherit}
+  .grappe{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;font-size:12px;color:#fff;border:2px solid #fff;
+    background:var(--vert);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .grappe.moy{background:var(--cyan)} .grappe.gros{background:var(--violet)}
+  .point-photo{width:12px;height:12px;border-radius:50%;background:var(--vert);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  #carte .leaflet-popup-content-wrapper,#carte .leaflet-popup-tip{background:var(--contenu);color:var(--texte);box-shadow:var(--ombre)}
+  .leaflet-popup-content img{display:block;width:200px;height:150px;object-fit:cover;border-radius:8px;cursor:zoom-in}
+  .leaflet-popup-content .pl{margin-top:6px;font-size:12px;color:var(--doux)}
+  .leaflet-popup-content button{white-space:nowrap}
+  #carte-msg{position:absolute;left:10px;bottom:10px;z-index:500;padding:4px 10px;border-radius:7px;font-size:12px;background:var(--barre);-webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);color:var(--doux)}
+  #carte-placer{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:600;gap:10px;align-items:center;max-width:94%;
+    padding:6px 8px 6px 10px;border-radius:12px;background:var(--barre);-webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);box-shadow:var(--ombre);font-size:13px}
+  #carte-placer .mini{display:flex;gap:3px} #carte-placer .mini img{width:32px;height:32px;object-fit:cover;border-radius:5px}
+  body.mode-placer #carte-placer{display:flex} body.mode-placer #carte{cursor:crosshair}
+  @media (prefers-color-scheme: dark){ .tuiles-sombres{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)} }
+
+  /* ---------- pied : sélection et messages ---------- */
+  #pied{position:fixed;left:calc(50% + var(--nav)/2);bottom:22px;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;
+    pointer-events:none;max-width:calc(100vw - var(--nav) - 24px)}
+  #barre-sel,#toast{display:none;gap:6px;align-items:center;pointer-events:auto;padding:6px;border-radius:12px;background:var(--barre);
+    -webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);border:1px solid var(--trait);box-shadow:var(--ombre)}
+  #barre-sel.on,#toast.on{display:flex;animation:monte .22s cubic-bezier(.2,.9,.3,1.2)}
+  #toast{padding:6px 6px 6px 14px;font-size:13.5px}
+  @keyframes monte{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+  #nb-sel{padding:0 8px 0 6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:help}
+  .sep{width:1px;height:20px;background:var(--trait-fort);margin:0 2px}
+  #astuce-sel{display:none}
+  .lien{border:0;background:none;padding:0 0 0 6px;font-size:11px;color:#0A84FF;cursor:pointer;font-weight:500}
+  .form-date{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+  .form-date input{height:28px;padding:0 6px;border-radius:7px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font-size:13px}
+  .form-date[hidden]{display:none}
+  #pop-date{pointer-events:auto;padding:8px 10px;border-radius:12px;background:var(--barre);-webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);
+    border:1px solid var(--trait);box-shadow:var(--ombre);margin-top:0;font-size:13px}
+  #barre-sel .visages-seul{display:none}
+  body[data-mode="visages"] #barre-sel .photos-seul{display:none}
+  body[data-mode="visages"] #barre-sel .visages-seul{display:inline-flex}
+  #s-nom{height:28px;width:150px;padding:0 10px;border-radius:7px;border:1px solid var(--trait-fort);background:var(--contenu);font-size:13px;outline:none}
+  #s-nom:focus{border-color:var(--bleu)}
+  .tuile.visage{border-radius:50%;cursor:pointer} .tuile.visage .poub,.tuile.visage .voile{display:none}
+  .tuile.visage.choisie{box-shadow:0 0 0 3px var(--bleu)} .tuile.visage.choisie img{opacity:.6;border-radius:50%}
+  body[data-mode="personnes"] #annees,body[data-mode="visages"] #annees{visibility:hidden}
+  body:has(.modale.on) #barre-sel{display:none!important}
+  body:has(.modale.on) #pied{left:50%}
+
+  /* ---------- visionneuse (toujours sombre, pour les photos) ---------- */
+  .modale{position:fixed;inset:0;z-index:40;display:none}
+  .modale.on{display:flex;animation:ouvre .2s ease-out}
+  @keyframes ouvre{from{opacity:0}to{opacity:1}}
+  #boite{flex-direction:row;background:#0B0B0C;color-scheme:dark}
+  #scene{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;min-width:0}
+  #grande{max-width:calc(100% - 120px);max-height:calc(100vh - 48px);transition:transform .18s ease-out;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+  #boite.on #grande{animation:zoomin .25s ease-out} @keyframes zoomin{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}
+  #grande.zoom{cursor:zoom-out}
+  #charge{position:absolute;width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#fff;animation:tourne .8s linear infinite;display:none}
+  @keyframes tourne{to{transform:rotate(360deg)}}
+  #scene.charge #charge{display:block}
+  .fleche{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.1);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2;opacity:.75;transition:opacity .15s,background .15s}
+  .fleche:hover{opacity:1;background:rgba(255,255,255,.2)} #prec{left:16px} #suiv{right:16px}
+  #compteur{position:absolute;top:14px;left:18px;font-size:12.5px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
+  #panneau{width:300px;flex:none;background:#1C1C1E;color:#F5F5F7;padding:18px 18px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;border-left:1px solid rgba(255,255,255,.08)}
+  #boite.sans-infos #panneau{display:none}
+  .fermer{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer;z-index:3;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .fermer:hover{background:rgba(255,255,255,.24)}
+  #panneau h4{margin:0 0 4px;font-size:11px;font-weight:600;color:rgba(235,235,245,.5)}
+  #p-date{font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+  #p-heure{color:rgba(235,235,245,.66);font-size:13px}
+  #p-ville{font-size:15px;font-weight:600}
+  #mini-carte .tuiles-sombres{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+  #mini-carte{isolation:isolate;height:130px;margin-top:8px;border-radius:10px;overflow:hidden;background:#2C2C2E;cursor:pointer}
+  .puces{display:flex;flex-wrap:wrap;gap:6px}
+  .puces button{height:26px;padding:0 11px;border-radius:13px;border:0;background:rgba(191,90,242,.22);color:#E5C7FA;font-size:13px;cursor:pointer}
+  .puces button:hover{background:#BF5AF2;color:#fff}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11.5px;color:rgba(235,235,245,.62);word-break:break-all}
+  #panneau .btn{background:#2C2C2E;border-color:rgba(255,255,255,.1);color:#F5F5F7}
+  #panneau .btn:hover{background:#3A3A3C}
+  #panneau .btn.danger{color:#FF6482} #panneau .btn.danger:hover{background:#FF375F;color:#fff}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+  .actions .btn{justify-content:center;height:30px}
+  .touches{font-size:11.5px;color:rgba(235,235,245,.5);line-height:1.8}
+  kbd{display:inline-block;min-width:18px;padding:0 4px;border:1px solid rgba(128,128,128,.4);border-radius:4px;font:11px -apple-system,system-ui;text-align:center}
+  #btn-fav[aria-pressed="true"]{color:#FF6482}
+  #btn-fav[aria-pressed="true"] svg{fill:#FF6482}
+
+  /* ---------- comparaison ---------- */
+  #comparer{flex-direction:column;padding:52px 14px 14px;background:#0B0B0C;color:#F5F5F7;color-scheme:dark}
+  #comp-grille{flex:1;display:grid;gap:8px;min-height:0}
+  .comp{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:10px;background:#1C1C1E;overflow:hidden}
+  .comp .cadre-c{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;min-height:0;background:#000}
+  .comp img{max-width:100%;max-height:100%;transition:transform .15s}
+  .comp .pied-c{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:12.5px;color:rgba(235,235,245,.66)}
+  .comp .pied-c .btn{margin-left:auto}
+  #comparer .titre-c{position:absolute;top:16px;left:18px;font-size:15px;font-weight:700}
+  #comparer .titre-c small{color:rgba(235,235,245,.6);font-weight:400;margin-left:8px}
+
+  /* ---------- aide ---------- */
+  #aide{align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .carte-aide{position:relative;max-width:700px;max-height:90vh;overflow-y:auto;padding:26px 28px;border-radius:14px;background:var(--contenu);box-shadow:var(--ombre);border:1px solid var(--trait)}
+  .carte-aide::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--neon);border-radius:14px 14px 0 0}
+  .carte-aide .fermer{background:var(--surface2);color:var(--texte)}
+  .carte-aide h2{margin:0 0 4px;font-size:21px;letter-spacing:-.01em} .carte-aide > p{margin:0 0 18px;color:var(--doux)}
+  .aide-grille{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+  .aide-grille div{font-size:13px;color:var(--doux)} .aide-grille b{display:block;color:var(--texte);font-size:13.5px;margin-bottom:2px}
+  .carte-aide .touches{margin-top:18px;font-size:12.5px;color:var(--doux)}
+
+  @media (max-width:1100px){
+    :root{--nav:68px}
+    .logo span,.rubrique,.onglet .txt-o{display:none}
+    .logo{justify-content:center;margin:2px 0 14px}
+    .onglet{justify-content:center;height:40px;padding:0}
+    .onglet svg{width:21px;height:21px}
+    .onglet .compte{position:absolute;top:2px;right:4px}
+  }
+  @media (max-width:900px){ #panneau{width:260px} .aide-grille{grid-template-columns:1fr} }
+  @media (max-width:720px){
+    :root{--nav:0px}
+    #nav{top:auto;left:0;right:0;width:auto;height:60px;flex-direction:row;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--trait);justify-content:space-around}
+    .logo,#nav .bas,.rubrique,.onglet.secondaire{display:none}
+    #onglet-plus{display:flex}
+    .onglet{flex:1;flex-direction:column;gap:2px;height:auto;padding:5px 0;font-size:10px}
+    .onglet .txt-o{display:block}
+    .onglet[aria-current="page"]::before{left:30%;right:30%;top:-4px;bottom:auto;width:auto;height:3px;border-radius:0 0 3px 3px}
+    #menu-plus.on{display:flex;flex-direction:column;position:fixed;right:8px;bottom:68px;z-index:25;padding:6px;border-radius:12px;background:var(--barre);
+      -webkit-backdrop-filter:var(--verre);backdrop-filter:var(--verre);box-shadow:var(--ombre);border:1px solid var(--trait);min-width:180px}
+    #menu-plus .onglet{flex-direction:row;justify-content:flex-start;font-size:14px;height:40px;padding:0 12px;display:flex}
+    header{height:auto;flex-wrap:wrap;gap:8px;padding:8px 10px}
+    form#f{flex:1 1 100%;order:-1}
+    #legende{padding:12px 10px 0;flex-direction:column;gap:2px} #titre{font-size:20px}
+    .entete{flex-wrap:wrap;row-gap:0}
+    #barre-sel{max-width:calc(100vw - 16px)} #barre-sel .sep{display:none}
+    main{padding:6px 6px 150px}
+    #zone-carte{margin:10px 6px 0;height:45vh}
+    #sur-grille:not(:empty){padding:10px 8px 0}
+    .entete{top:0}
+    #pied{left:50%;bottom:70px;max-width:calc(100vw - 16px)}
+    #barre-sel .txt{display:none}
+    #boite{flex-direction:column}
+    #panneau{width:auto;max-height:46vh;border-left:0;border-top:1px solid rgba(255,255,255,.08)}
+    #grande{max-width:100%;max-height:52vh}
+  }
+  @media (hover:none){ .tuile .sel{opacity:.9} .tuile .poub{display:none} }
+  @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none!important;transition:none!important} }
+  /* dates et lieux à compléter */
+  .compl{max-width:860px;margin:0 auto 14px;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--trait);transition:opacity .35s,transform .35s}
+  .compl.parti{opacity:0;transform:scale(.98)}
+  .compl .c-tete{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .compl .c-tete b{font-size:15px}
+  .compl .c-tete .c-ch{color:var(--doux);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+  .compl .c-tete .c-n{margin-left:auto;color:var(--doux);font-size:12px;white-space:nowrap}
+  .compl .c-photos{display:flex;gap:6px;margin-bottom:12px;overflow:hidden}
+  .compl .c-photos img{height:64px;width:64px;object-fit:cover;border-radius:7px;background:var(--surface2);cursor:pointer}
+  .compl .c-ligne{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--trait);font-size:13px}
+  .compl .c-ligne input[type=checkbox]{width:17px;height:17px;accent-color:var(--bleu);cursor:pointer;margin:0}
+  .compl .c-ligne svg{width:17px;height:17px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .compl .c-ligne input[type=date],.compl .c-ligne input[type=text]{height:28px;padding:0 7px;border-radius:7px;border:1px solid var(--trait-fort);background:transparent;color:inherit;font:inherit}
+  .compl .c-src{color:var(--doux);font-size:12px}
+  .compl .c-val{font-weight:600}
+  .compl .c-pied{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+  .compl.off .c-ligne:not(.on){opacity:.45}
+  #prog-compl{max-width:860px;margin:0 auto 14px;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
+  #prog-compl i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+</style>
+</head>
+<body data-mode="recherche">
+<div class="fond"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ln" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5AC8F5"/><stop offset=".55" stop-color="#BF5AF2"/><stop offset="1" stop-color="#FF375F"/></linearGradient></defs></svg>
+<nav id="nav" aria-label="Rubriques">
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 40 40"><circle cx="17" cy="17" r="10.5" fill="none" stroke="url(#ln)" stroke-width="3"/><path d="M25 25l9 9" stroke="url(#ln)" stroke-width="4" stroke-linecap="round"/></svg>
+    <span>Loupe</span>
+  </div>
+  <div class="rubrique">Photothèque</div>
+  <button class="onglet" data-m="recherche" style="--c:var(--cyan)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="txt-o">Recherche</span></button>
+  <button class="onglet" data-m="chrono" style="--c:var(--orange)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="txt-o">Chronologie</span></button>
+  <button class="onglet" data-m="carte" style="--c:var(--vert)"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg><span class="txt-o">Carte</span></button>
+  <button class="onglet" data-m="personnes" style="--c:var(--violet)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.5 14.3c2.3.2 4 1.8 4.5 4.6"/></svg><span class="txt-o">Personnes</span><span class="compte" id="c-pers"></span></button>
+  <button class="onglet secondaire" data-m="favoris" style="--c:var(--corail)"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="txt-o">Favoris</span></button>
+  <div class="rubrique">Rangement</div>
+  <button class="onglet secondaire" data-m="taille" style="--c:var(--indigo)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></svg><span class="txt-o">Taille</span></button>
+  <button class="onglet secondaire" data-m="completer" style="--c:var(--cyan)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15 15.5l2 2 3.5-4" /></svg><span class="txt-o">Dates et lieux</span><span class="compte" id="c-compl"></span></button>
+  <button class="onglet secondaire" data-m="doublons" style="--c:var(--rose)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="txt-o">Doublons</span></button>
+  <button class="onglet bas" id="btn-aide" aria-label="Aide et raccourcis" style="--c:var(--bleu)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg><span class="txt-o">Aide</span></button>
+  <button class="onglet" id="onglet-plus" aria-haspopup="true" style="--c:var(--doux)"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg><span class="txt-o">Plus</span></button>
+</nav>
+<div id="menu-plus" role="menu">
+  <button class="onglet" data-m="favoris" style="--c:var(--corail)"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="txt-o">Favoris</span></button>
+  <button class="onglet" data-m="taille" style="--c:var(--indigo)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></svg><span class="txt-o">Taille</span></button>
+  <button class="onglet" data-m="completer" style="--c:var(--cyan)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15 15.5l2 2 3.5-4" /></svg><span class="txt-o">Dates et lieux</span></button>
+  <button class="onglet" data-m="doublons" style="--c:var(--rose)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="txt-o">Doublons</span></button>
+  <button class="onglet" data-aide="1" style="--c:var(--bleu)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg><span class="txt-o">Aide</span></button>
+</div>
+
+<div id="app">
+  <header id="haut">
+    <form id="f" role="search">
+      <svg class="loupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg>
+      <input id="q" placeholder="Rechercher : « Léa à la plage »" autocomplete="off" aria-label="Rechercher (⌘F)">
+      <button type="button" id="effacer" aria-label="Effacer">✕</button>
+      <button type="submit">Chercher</button>
+    </form>
+    <div id="annees" role="group" aria-label="Filtrer par années"></div>
+    <div id="outils-mode"></div>
+    <button class="btn" id="btn-choix" aria-pressed="false" title="Clic sur une photo = la cocher (Échap pour arrêter)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/></svg>Sélectionner</button>
+  </header>
+  <div id="legende"><h1 id="titre">Recherche</h1><div id="info" aria-live="polite"></div></div>
+  <div id="zone-carte"><div id="carte"></div><div id="carte-msg"></div>
+    <div id="carte-placer"><span class="mini" id="placer-mini"></span><span id="placer-txt"></span><button class="btn" id="placer-stop">Annuler <kbd>Échap</kbd></button></div></div>
+  <div id="sur-grille"></div>
+  <main id="grille"></main>
+</div>
+<div id="lasso"></div>
+<datalist id="noms-connus"></datalist>
+
+<div id="pied">
+  <div id="toast" role="status"><span id="toast-txt"></span><button class="btn" id="annuler">Annuler</button></div>
+  <form id="pop-date" class="form-date" hidden><span id="pop-date-txt"></span><input type="date" id="pd-jour" required aria-label="Jour"><input type="time" id="pd-heure" aria-label="Heure (facultatif)">
+    <button class="btn plein" type="submit">Dater</button><button class="btn" type="button" id="pd-annuler">Annuler</button></form>
+  <div id="barre-sel" role="toolbar" aria-label="Photos sélectionnées">
+    <span id="nb-sel" title="Maj+clic : une plage · glisser : ajouter · Alt+glisser : retirer"></span><span class="sep photos-seul"></span>
+    <button class="btn photos-seul" id="s-fav" title="Ajouter aux favoris (F)"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="txt">Favori</span></button>
+    <button class="btn photos-seul" id="s-comp" title="Comparer 2 à 4 photos côte à côte"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/></svg><span class="txt">Comparer</span></button>
+    <button class="btn photos-seul" id="s-placer" title="Indiquer sur la carte où elles ont été prises"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg><span class="txt">Placer</span></button>
+    <button class="btn photos-seul" id="s-dater" title="Donner une date aux photos choisies"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="txt">Dater</span></button>
+    <button class="btn photos-seul" id="s-envoi" title="Copies réduites dans un dossier du Bureau, prêtes à envoyer"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg><span class="txt">Préparer l'envoi</span></button>
+    <span class="sep photos-seul"></span>
+    <button class="btn photos-seul danger" id="s-poub" title="Mettre à la corbeille (⌘⌫)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="txt">Corbeille</span></button>
+    <input id="s-nom" class="visages-seul" list="noms-connus" placeholder="Prénom" aria-label="Prénom pour ces visages" autocomplete="off">
+    <button class="btn plein visages-seul" id="s-nommer">C'est cette personne</button>
+    <button class="btn visages-seul" id="s-pas" title="Retirer ces visages de cette personne">Pas cette personne</button>
+    <button class="btn" id="s-desel" title="Tout désélectionner (Échap)" aria-label="Tout désélectionner">✕</button>
+  </div>
+</div>
+
+<div class="modale" id="boite" role="dialog" aria-modal="true" aria-label="Photo en grand">
+  <div id="scene">
+    <span id="compteur"></span>
+    <button class="fleche" id="prec" aria-label="Photo précédente">‹</button>
+    <img id="grande" alt="">
+    <div id="charge"></div>
+    <button class="fleche" id="suiv" aria-label="Photo suivante">›</button>
+    <button class="fermer" id="fermer" aria-label="Fermer (Échap)">×</button>
+  </div>
+  <aside id="panneau">
+    <div><h4>Prise de vue <button class="lien" id="p-dater">Modifier</button></h4><div id="p-date"></div><div id="p-heure"></div>
+      <form id="f-date" class="form-date" hidden><input type="date" id="d-jour" required aria-label="Jour"><input type="time" id="d-heure" aria-label="Heure (facultatif)">
+        <button class="btn plein" type="submit">Enregistrer</button><button class="btn" type="button" id="d-annuler">Annuler</button></form></div>
+    <div id="p-lieu-bloc"><h4>Lieu</h4><div id="p-lieu"></div><div id="mini-carte" title="Voir sur la grande carte" hidden></div></div>
+    <div id="p-pers-bloc"><h4>Personnes</h4><div class="puces" id="p-pers"></div></div>
+    <div><h4>Fichier</h4><div class="mono" id="p-fichier"></div><div class="mono" id="p-dossier" style="margin-top:4px;opacity:.75"></div></div>
+    <div class="actions">
+      <button class="btn" id="btn-fav" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>Favori</button>
+      <button class="btn" id="finder">Finder</button>
+      <button class="btn" id="ouvrir">Ouvrir</button>
+      <button class="btn" id="b-envoi">Envoyer</button>
+      <button class="btn danger" id="poub-grande" style="grid-column:1/-1"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Mettre à la corbeille</button>
+    </div>
+    <div class="touches"><kbd>←</kbd> <kbd>→</kbd> naviguer · <kbd>Espace</kbd> ou <kbd>Échap</kbd> fermer · <kbd>F</kbd> favori · <kbd>I</kbd> infos · <kbd>⌘</kbd><kbd>⌫</kbd> corbeille · clic : zoom</div>
+  </aside>
+</div>
+
+<div class="modale" id="comparer" role="dialog" aria-modal="true" aria-label="Comparer">
+  <div class="titre-c">Comparer <small>clic sur une photo : zoom sur le même endroit de chaque photo</small></div>
+  <button class="fermer" id="comp-fermer" aria-label="Fermer (Échap)">×</button>
+  <div id="comp-grille"></div>
+</div>
+
+<div class="modale" id="aide" role="dialog" aria-modal="true" aria-label="Aide">
+  <div class="carte-aide">
+    <button class="fermer" id="aide-fermer" aria-label="Fermer">×</button>
+    <h2>Bienvenue dans Loupe</h2>
+    <p>Tout se passe sur ton Mac : tes photos ne quittent jamais le disque.</p>
+    <div class="aide-grille">
+      <div><b>Recherche</b>Décris la photo en français (« un concert », « la plage en été »), ou tape un prénom : « Léa et Paul », « Léa à la plage ».</div>
+      <div><b>Chronologie</b>Une frise de tous les mois : clique une barre pour voir les photos de ce mois, ou une année.</div>
+      <div><b>Carte</b>Tes photos géolocalisées. Coche des photos puis « Placer » pour leur ajouter un lieu.</div>
+      <div><b>Personnes</b>Les visages reconnus. Clique sous un visage pour lui donner un nom ; même nom = même personne.</div>
+      <div><b>Favoris</b>Tes meilleures photos, marquées d'un cœur (touche F dans la visionneuse).</div>
+      <div><b>Taille</b>Les fichiers les plus lourds, photos et vidéos, pour libérer de la place.</div>
+      <div><b>Doublons</b>Copies identiques (présélectionnées), photos très ressemblantes et photos ratées à vérifier.</div>
+      <div><b>Sélection</b>Survole une photo et clique son rond. Ensuite : clic pour ajouter, Maj+clic pour une plage, ou glisse la souris pour un lasso.</div>
+    </div>
+    <div class="touches">Pour cocher plusieurs photos : bouton <b>Sélectionner</b> en haut, puis clique les photos. <kbd>⌘</kbd><kbd>F</kbd> rechercher · <kbd>Espace</kbd> aperçu de la photo survolée · <kbd>⌘</kbd><kbd>A</kbd> tout sélectionner · <kbd>Échap</kbd> désélectionner ou fermer · <kbd>⌘</kbd><kbd>⌫</kbd> corbeille · <kbd>F</kbd> favori · Annuler est proposé après chaque action.</div>
+  </div>
+</div>
+
+<script>
+const JETON = "__JETON__";
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const pl = (n, mot, mots) => n+' '+(n>1 ? (mots || mot+'s') : mot);
+const ICO = {
+  poub:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  crayon:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  coeur:'<svg class="coeur" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>'
+};
+const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const TITRES = {visages:'Visages', recherche:'Recherche', chrono:'Chronologie', carte:'Carte', personnes:'Personnes', favoris:'Favoris', taille:'Fichiers les plus lourds', completer:'Dates et lieux à compléter', doublons:'Doublons et photos ratées'};
+const RAISONS = {floue:['Floues ou bougées','Floue'], sombre:['Trop sombres','Sombre'], brulee:['Brûlées','Brûlée'], erreur:['Prises par erreur ?','Par erreur ?']};
+
+let mode = 'recherche', choisies = new Set(), vue = [], resultats = [], selection = new Set(), ancre = -1, courant = -1;
+let derniereRecherche = '', moisChoisi = '', reglTaille = {min:10, genre:'tout'};
+
+// ---------- communication avec le serveur ----------
+async function api(u){
+  let r;
+  try{ r = await fetch(u, {headers:{'X-Sherlock': JETON}}); }
+  catch(e){ throw new Error('Loupe ne répond plus : rouvre l’application (le disque DAVID PHOTOS doit être branché).'); }
+  let j = {}; try{ j = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(j.erreur || ('erreur '+r.status));
+  return j;
+}
+const qp = l => encodeURIComponent(JSON.stringify(l));
+const ans = () => [...choisies].join(',');
+
+// ---------- dates et tailles ----------
+function moisTexte(m){ const [a, mo] = m.split('-'); return mo ? MOIS[+mo-1].replace(/^./, c=>c.toUpperCase())+' '+a : a; }
+function dateLongue(d){
+  if(!d) return ['Date inconnue',''];
+  const [j, h] = d.split('T'), p = j.split('-');
+  if(p.length < 3) return [p.length===2 ? moisTexte(j) : p[0], ''];
+  const dt = new Date(+p[0], +p[1]-1, +p[2]);
+  return [dt.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).replace(/^./, c=>c.toUpperCase()), h ? 'à '+h.replace(':','h') : ''];
+}
+const MOIS_C = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+function dateCourte(d, large){  // toujours la date complète : « 27/11/2026 » (ou « 27 nov. 2026 » si large)
+  if(!d) return 'Date inconnue';
+  const p = d.slice(0,10).split('-');
+  if(p.length===1) return p[0];
+  if(p.length===2) return (large ? MOIS_C[+p[1]-1]+' ' : p[1]+'/')+p[0];
+  return large ? (+p[2])+' '+MOIS_C[+p[1]-1]+' '+p[0] : p[2]+'/'+p[1]+'/'+p[0];
+}
+function octets(n){ if(!n) return '0 Ko'; return n>=1e9 ? (n/1e9).toFixed(1).replace('.',',')+' Go' : n>=1e6 ? (n/1e6).toFixed(n>=1e8?0:1).replace('.',',')+' Mo' : Math.max(1,Math.round(n/1e3))+' Ko'; }
+function ratio(x){ if(x.vid) return 1; return x.w && x.h ? Math.min(3, Math.max(.33, x.w/x.h)) : (x.video ? 16/9 : 4/3); }
+
+// ---------- modes ----------
+function setMode(m){
+  arreterPlacement();
+  mode = m; document.body.dataset.mode = m; $('#titre').textContent = TITRES[m];
+  $('#q').value = m==='recherche' ? derniereRecherche : '';
+  $('#menu-plus').classList.remove('on');
+  ['#grille','#sur-grille'].forEach(sel=>{ const e = $(sel); e.classList.remove('entre'); void e.offsetWidth; e.classList.add('entre'); });
+  const actif = m==='visages' ? 'personnes' : m;
+  document.querySelectorAll('.onglet[data-m]').forEach(b=>{ if(b.dataset.m===actif) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  viderSelection(); $('#outils-mode').innerHTML = ''; $('#info').textContent = ''; $('#sur-grille').innerHTML = '';
+  vue = []; resultats = []; $('#grille').innerHTML = '';
+
+}
+document.querySelectorAll('.onglet[data-m]').forEach(b=>b.onclick = ()=>ouvrir(b.dataset.m));
+$('#onglet-plus').onclick = e=>{ e.stopPropagation(); $('#menu-plus').classList.toggle('on'); };
+document.querySelector('#menu-plus [data-aide]').onclick = ()=>{ $('#menu-plus').classList.remove('on'); montrerAide(); };
+document.addEventListener('click', e=>{ if(!e.target.closest('#menu-plus')) $('#menu-plus').classList.remove('on'); });
+$('#effacer').onclick = ()=>{ $('#q').value = ''; $('#q').focus(); };
+function ouvrir(m){
+  if(m==='recherche'){ setMode(m); if(derniereRecherche) chercher(derniereRecherche); else accueil(); $('#q').focus(); }
+  else if(m==='chrono') afficherChrono();
+  else if(m==='carte') afficherCarte();
+  else if(m==='personnes') afficherPersonnes();
+  else if(m==='favoris') afficherFavoris();
+  else if(m==='taille') afficherTaille();
+  else if(m==='doublons') afficherDoublons();
+  else if(m==='completer') afficherCompleter();
+}
+function illus(anim){ return '<svg class="illus'+(anim?' cherche':'')+'" viewBox="0 0 100 100" aria-hidden="true"><circle class="verre" cx="42" cy="42" r="26"/><circle class="anneau" cx="42" cy="42" r="26"/><path class="reflet" d="M28 36a15 15 0 0 1 10-10"/><path class="manche" d="M61 61l20 20"/></svg>'; }
+function attente(txt){ $('#grille').innerHTML = '<div class="vide">'+illus(true)+'<p>'+esc(txt)+'</p></div>'; }
+function erreur(err){ $('#grille').innerHTML = '<div class="vide">'+illus(false)+'<h2>Oups</h2><p>'+esc(err.message)+'</p><div class="exemples"><button onclick="ouvrir(mode)">Réessayer</button></div></div>'; }
+
+// ---------- années ----------
+async function charger(){
+  try{
+    const e = await api('/api/etat');
+    $('#annees').innerHTML = '';
+    e.annees.slice().reverse().forEach(a=>{
+      const b = document.createElement('button'); b.className = 'an'; b.textContent = a; b.setAttribute('aria-pressed','false');
+      b.onclick = ()=>{ choisies.has(a) ? choisies.delete(a) : choisies.add(a); b.setAttribute('aria-pressed', choisies.has(a)); anneesChangees(); };
+      $('#annees').appendChild(b);
+    });
+    if(!e.disque) toast('Le disque DAVID PHOTOS n’est pas branché.');
+  }catch(err){ toast(err.message); }
+  if(!localStorage.getItem('sherlock-aide')){ try{ localStorage.setItem('sherlock-aide','1'); }catch(e){} montrerAide(); }
+  majPersonnesCompte();
+}
+let minAnnees;
+function anneesChangees(){
+  clearTimeout(minAnnees);
+  minAnnees = setTimeout(()=>{ if(mode==='recherche' && !derniereRecherche) return; if(mode!=='personnes' && mode!=='visages') ouvrir(mode); }, 350);
+}
+const filtreTxt = () => choisies.size ? ' · <span class="acc">'+[...choisies].sort().join(', ')+'</span>' : '';
+
+// ---------- recherche ----------
+function accueil(){
+  $('#info').innerHTML = 'Décris ce que tu cherches, en français.';
+  const ex = ['un concert','la plage en été','un mobil-home sous les arbres','un gâteau d’anniversaire','la neige','un chat'];
+  $('#grille').innerHTML = '<div class="vide">'+illus(false)+'<h2>Que cherches-tu ?</h2><p>Une scène, un objet, une ambiance… ou le prénom d’une personne nommée dans « Personnes ».</p><div class="exemples">'
+    + ex.map(x=>'<button>'+esc(x)+'</button>').join('') + '</div></div>';
+  $('#grille').querySelectorAll('.exemples button').forEach(b=>b.onclick = ()=>{ $('#q').value = b.textContent; chercher(b.textContent); });
+}
+$('#f').onsubmit = ev=>{ ev.preventDefault(); const q = $('#q').value.trim(); if(q) chercher(q); else $('#q').focus(); };
+let jeton_r = 0;
+async function chercher(q){
+  derniereRecherche = q;
+  if(mode!=='recherche') setMode('recherche'); else viderSelection();
+  $('#q').value = q; const n = ++jeton_r;
+  attente('Recherche de « '+q+' »…');
+  try{
+    const r = await api('/api/chercher?q='+encodeURIComponent(q)+'&annees='+ans());
+    if(n!==jeton_r || mode!=='recherche') return;
+    $('#info').innerHTML = '<b>'+pl(r.resultats.length,'photo')+'</b> pour « '+esc(r.traduction)+' »'+filtreTxt()+(r.resultats.length>=120?' · les 120 plus proches':'');
+    afficher([{blocs:[{items:r.resultats}]}], 'Aucune photo trouvée. Essaie d’autres mots, ou retire le filtre d’années.');
+  }catch(err){ if(n===jeton_r) erreur(err); }
+}
+
+// ---------- affichage en grille justifiée ----------
+function parMois(items, mot='photo'){
+  const g = new Map();
+  items.forEach(x=>{ const m = (x.d||'').slice(0,7) || 'Sans date'; if(!g.has(m)) g.set(m, []); g.get(m).push(x); });
+  return [...g].map(([m, l])=>({titre: m==='Sans date' ? m : moisTexte(m), sous: pl(l.length,mot), blocs:[{items:l}]}));
+}
+let numVue = 0;
+function afficher(sections, msgVide){
+  numVue++; vue = sections; vue.vide = msgVide; rendu(true);
+}
+function hauteurCible(){ return mode==='visages' ? 104 : innerWidth < 720 ? 150 : innerWidth < 1200 ? 190 : 220; }
+function rendu(anim){
+  resultats = [];
+  vue.forEach(s=>s.blocs.forEach(b=>b.items.forEach(x=>{ x.i = resultats.length; resultats.push(x); })));
+  const g = $('#grille'); g.innerHTML = '';
+  if(!resultats.length){ g.innerHTML = '<div class="vide">'+illus(false)+'<p>'+esc(vue.vide || 'Rien ici.')+'</p></div>'; majSel(); return; }
+  const W = g.clientWidth - parseFloat(getComputedStyle(g).paddingLeft) - parseFloat(getComputedStyle(g).paddingRight), H = hauteurCible(), gap = 3;
+  vue.forEach(s=>{
+    if(!s.blocs.some(b=>b.items.length)) return;
+    const sec = document.createElement('section'); sec.className = 'section';
+    if(s.titre){
+      const e = document.createElement('div'); e.className = 'entete';
+      e.innerHTML = '<h3>'+esc(s.titre)+'</h3><small>'+(s.sous||'')+'</small>'+(s.selTout?'<button class="tout">Tout sélectionner</button>':'');
+      if(s.selTout) e.querySelector('.tout').onclick = ()=>{ s.blocs.forEach(b=>b.items.forEach(x=>selection.add(x.p))); majTuiles(); };
+      sec.appendChild(e);
+    }
+    s.blocs.forEach(b=>{
+      if(!b.items.length) return;
+      const bl = document.createElement('div'); bl.className = 'bloc'+(b.cls ? ' '+b.cls : '');
+      if(b.titre){ const t = document.createElement('div'); t.className = 'bloc-titre'; t.innerHTML = b.titre; bl.appendChild(t); }
+      let ligne = [], somme = 0;
+      const W2 = b.cls==='groupe' ? W-22 : W;
+      const poser = (hauteur)=>{
+        const l = document.createElement('div'); l.className = 'ligne';
+        ligne.forEach(x=>l.appendChild(tuile(x, ratio(x)*hauteur, hauteur, anim)));
+        bl.appendChild(l); ligne = []; somme = 0;
+      };
+      b.items.forEach(x=>{
+        ligne.push(x); somme += ratio(x);
+        const h = (W2 - gap*(ligne.length-1)) / somme;
+        if(h <= H) poser(Math.max(h, 60));
+      });
+      if(ligne.length) poser(Math.min(H, (W2 - gap*(ligne.length-1)) / somme));
+      sec.appendChild(bl);
+    });
+    g.appendChild(sec);
+  });
+  majSel();
+}
+let minRedim; addEventListener('resize', ()=>{ clearTimeout(minRedim); minRedim = setTimeout(()=>{ if(resultats.length && mode!=='personnes') rendu(false); }, 120); });
+
+function tuile(x, w, h, anim){
+  const d = document.createElement('div');
+  d.className = 'tuile'+(selection.has(x.p)?' choisie':'')+(x.garde?' gardee':''); d.dataset.i = x.i;
+  d.style.width = Math.floor(w)+'px'; d.style.height = Math.round(h)+'px';
+  const parts = x.p.split('/'), dossier = parts.length>2 ? parts[parts.length-2] : parts[0];
+  const badge = x.badge ? '<span class="badge'+(x.garde?' garde':'')+'">'+esc(x.badge)+'</span>' : '';
+  if(x.vid) d.classList.add('visage');
+  d.innerHTML = '<img loading="lazy" decoding="async" draggable="false" alt="" src="'+(x.vid ? '/visage?id='+x.vid : '/vignette?p='+encodeURIComponent(x.p))+'">'
+    + (x.video?'<span class="lecture"></span>':'') + badge
+    + '<span class="voile">'+esc(dossier.replace(/^\d{4}-\d{2}\s*/,''))+'</span>'
+    + (x.vid ? '' : '<span class="date">'+(x.fav?ICO.coeur:'')+esc(dateCourte(x.d, false))+'</span>')
+    + '<button class="sel" aria-label="Sélectionner"></button><button class="poub" aria-label="Mettre à la corbeille">'+ICO.poub+'</button>';
+  const img = d.querySelector('img');
+  img.onload = ()=>d.classList.add('ok');
+  img.onerror = ()=>{
+    if(!img.dataset.essai){ img.dataset.essai = 1; setTimeout(()=>{ img.src = img.src.split('&r=')[0]+'&r=1'; }, 1500); return; }  // un 2e essai : serveur occupé
+    d.classList.add('ok','err'); img.remove(); d.insertAdjacentHTML('afterbegin','<span>aperçu indisponible</span>'); };
+  return d;
+}
+
+// ---------- sélection : clic, Maj+clic, lasso ----------
+function majTuiles(){ document.querySelectorAll('.tuile').forEach(t=>{ const x = resultats[+t.dataset.i]; t.classList.toggle('choisie', !!x && selection.has(x.p)); }); majSel(); }
+function majSel(){
+  for(const p of [...selection]) if(!resultats.some(x=>x.p===p) && mode!=='carte') selection.delete(p);
+  const n = selection.size;
+  document.body.classList.toggle('mode-sel', n>0);
+  $('#barre-sel').classList.toggle('on', n>0);
+  $('#nb-sel').textContent = innerWidth<720 ? n+' ✓' : pl(n, mode==='visages'?'visage':'photo')+' '+(mode==='visages'?(n>1?'sélectionnés':'sélectionné'):(n>1?'sélectionnées':'sélectionnée'));
+  $('#s-comp').disabled = n<2 || n>4;
+  const tousFav = n && [...selection].every(p=>(resultats.find(x=>x.p===p)||{}).fav);
+  $('#s-fav').querySelector('.txt').textContent = tousFav ? 'Retirer des favoris' : 'Favori';
+  $('#s-fav').dataset.retirer = tousFav ? '1' : '';
+}
+function viderSelection(){ selection.clear(); ancre = -1; majTuiles(); }
+function choixActif(on){ document.body.classList.toggle('choix-actif', on); $('#btn-choix').setAttribute('aria-pressed', on); }
+$('#btn-choix').onclick = ()=>{ const on = !document.body.classList.contains('choix-actif'); choixActif(on); if(!on) viderSelection(); };
+$('#s-desel').onclick = ()=>{ viderSelection(); choixActif(false); };
+
+let lasso = null, aGlisse = false, souris = null, minDefil = null;
+// Lasso : le point de départ est fixé dans la page (pas dans l'écran), pour que le défilement pendant le glisser
+// ne fasse pas perdre les photos déjà entourées ; le lasso ajoute à la sélection existante (Alt+glisser : retire).
+$('#grille').addEventListener('mousedown', e=>{
+  if(e.button!==0 || e.target.closest('button,input,.perso,.exemples')) return;
+  e.preventDefault(); // pas de glisser-déposer d'image ni de sélection de texte
+  lasso = {x:e.clientX+scrollX, y:e.clientY+scrollY, base:new Set(selection), retire:e.altKey};
+  souris = {x:e.clientX, y:e.clientY}; aGlisse = false;
+});
+function majLasso(){
+  if(!lasso || !souris) return;
+  const px = souris.x+scrollX, py = souris.y+scrollY;
+  if(!aGlisse && Math.hypot(px-lasso.x, py-lasso.y) < 7) return;
+  aGlisse = true;
+  const x1 = Math.min(lasso.x, px), y1 = Math.min(lasso.y, py), x2 = Math.max(lasso.x, px), y2 = Math.max(lasso.y, py);
+  Object.assign($('#lasso').style, {display:'block', left:(x1-scrollX)+'px', top:(y1-scrollY)+'px', width:(x2-x1)+'px', height:(y2-y1)+'px'});
+  selection = new Set(lasso.base);
+  document.querySelectorAll('.tuile').forEach(t=>{
+    const r = t.getBoundingClientRect(), x = resultats[+t.dataset.i];
+    if(x && r.right+scrollX>x1 && r.left+scrollX<x2 && r.bottom+scrollY>y1 && r.top+scrollY<y2){ if(lasso.retire) selection.delete(x.p); else selection.add(x.p); }
+  });
+  majTuiles();
+}
+addEventListener('mousemove', e=>{
+  if(!lasso) return;
+  souris = {x:e.clientX, y:e.clientY}; e.preventDefault(); majLasso();
+  clearInterval(minDefil);
+  const haut = $('#haut').offsetHeight;
+  const v = souris.y > innerHeight-60 ? 22 : souris.y < haut+40 ? -22 : 0;
+  if(v && aGlisse) minDefil = setInterval(()=>{ scrollBy(0, v); majLasso(); }, 30);  // défilement automatique près des bords
+});
+addEventListener('scroll', ()=>{ if(lasso) majLasso(); }, {passive:true});  // défilement au pavé tactile pendant le glisser
+addEventListener('mouseup', e=>{
+  clearInterval(minDefil);
+  if(lasso){ if(e.clientX || e.clientY) souris = {x:e.clientX, y:e.clientY}; majLasso(); lasso = null; souris = null; $('#lasso').style.display = 'none'; }
+});
+
+let survolI = -1;
+$('#grille').addEventListener('mouseover', e=>{
+  const t = e.target.closest('.tuile'); survolI = t ? +t.dataset.i : -1;
+  if(t && document.activeElement===$('#q') && $('#q').value.trim()===derniereRecherche) $('#q').blur();  // la barre d'espace sert alors à l'aperçu
+});
+$('#grille').addEventListener('mouseleave', ()=>{ survolI = -1; });
+$('#grille').addEventListener('click', e=>{
+  if(aGlisse){ aGlisse = false; return; }
+  const t = e.target.closest('.tuile'); if(!t) return;
+  const i = +t.dataset.i, x = resultats[i]; if(!x) return;
+  if(e.target.closest('.poub')){ corbeille([x.p]); return; }
+  if(e.shiftKey && ancre>=0){
+    const [a, b] = [Math.min(ancre, i), Math.max(ancre, i)];
+    for(let k=a; k<=b; k++) selection.add(resultats[k].p);
+    majTuiles(); return;
+  }
+  if(e.target.closest('.sel') || e.metaKey || e.ctrlKey || selection.size || mode==='visages' || document.body.classList.contains('choix-actif')){
+    selection.has(x.p) ? selection.delete(x.p) : selection.add(x.p); ancre = i;
+    t.classList.toggle('choisie', selection.has(x.p)); majSel(); return;
+  }
+  montrer(i);
+});
+
+// ---------- messages avec « Annuler » ----------
+let minToast, actionAnnuler = null;
+function toast(t, annuler){
+  actionAnnuler = annuler || null;
+  $('#toast-txt').textContent = t; $('#annuler').style.display = annuler ? '' : 'none'; $('#toast').classList.add('on');
+  clearTimeout(minToast); minToast = setTimeout(()=>{ $('#toast').classList.remove('on'); actionAnnuler = null; }, annuler ? 10000 : 5000);
+}
+$('#annuler').onclick = async ()=>{
+  const f = actionAnnuler; actionAnnuler = null; $('#toast').classList.remove('on');
+  if(f) try{ await f(); }catch(err){ toast('Erreur : '+err.message); }
+};
+
+// ---------- corbeille ----------
+let corbeilleEnCours = false;
+const copieVue = () => { const c = vue.map(s=>({...s, blocs:s.blocs.map(b=>({...b, items:b.items.slice()}))})); c.vide = vue.vide; return c; };
+async function corbeille(chemins){
+  if(!chemins.length || corbeilleEnCours) return null;
+  corbeilleEnCours = true;
+  try{
+    const r = await api('/api/corbeille?p='+qp(chemins));
+    if(!r.faits.length) throw new Error('aucun fichier déplacé');
+    const avant = copieVue(), modeAvant = mode, ptsAvant = points.slice(), partis = new Set(r.faits);
+    let vueAvant;
+    partis.forEach(p=>selection.delete(p));
+    document.querySelectorAll('.tuile').forEach(t=>{ if(partis.has(resultats[+t.dataset.i].p)) t.classList.add('part'); });
+    await new Promise(ok=>setTimeout(ok, 260));
+    retirer(partis); vueAvant = numVue;
+    toast(pl(r.faits.length,'photo')+' '+(r.faits.length>1?'mises':'mise')+' à la corbeille', async ()=>{
+      const rr = await api('/api/restaurer?p='+qp(r.faits));
+      if(mode==='carte' && modeAvant==='carte'){ await chargerPoints(); dessiner(); }
+      else if(mode===modeAvant && numVue===vueAvant){
+        const ko = new Set(r.faits.filter(p=>!rr.faits.includes(p)));
+        vue = avant; vue.forEach(s=>s.blocs.forEach(b=>b.items = b.items.filter(x=>!ko.has(x.p))));
+        rendu(false);
+      }
+      toast(pl(rr.faits.length,'photo')+' '+(rr.faits.length>1?'remises':'remise')+' en place');
+    });
+    return r.faits;
+  }catch(err){ toast('Erreur : '+err.message); return null; }
+  finally{ corbeilleEnCours = false; }
+}
+function rafraichir(){ if(mode==='carte') dessiner(); else if(vue.length) rendu(false); }
+function retirer(partis){
+  vue.forEach(s=>s.blocs.forEach(b=>b.items = b.items.filter(x=>!partis.has(x.p))));
+  vue.forEach(s=>{ if(s.groupes) s.blocs = s.blocs.filter(b=>b.items.length>1); });
+  if(mode==='carte'){ points = points.filter(x=>!partis.has(x.p)); dessiner(); } else rendu(false);
+}
+$('#s-poub').onclick = ()=>corbeille([...selection]);
+
+// ---------- favoris ----------
+async function favori(chemins, on){
+  const r = await api('/api/favori?on='+(on?1:0)+'&p='+qp(chemins));
+  const s = new Set(chemins);
+  resultats.forEach(x=>{ if(s.has(x.p)) x.fav = on ? 1 : 0; });
+  points.forEach(x=>{ if(s.has(x.p)) x.fav = on ? 1 : 0; });
+  return r;
+}
+$('#s-fav').onclick = async ()=>{
+  const l = [...selection], on = !$('#s-fav').dataset.retirer;
+  try{
+    await favori(l, on); rafraichir();
+    toast(pl(l.length,'photo')+(on?' ajoutée'+(l.length>1?'s':'')+' aux favoris':' retirée'+(l.length>1?'s':'')+' des favoris'), async ()=>{ await favori(l, !on); rafraichir(); });
+  }catch(err){ toast('Erreur : '+err.message); }
+};
+async function afficherFavoris(){
+  setMode('favoris'); attente('Chargement des favoris…');
+  try{
+    const r = await api('/api/favoris?annees='+ans());
+    if(mode!=='favoris') return;
+    $('#info').innerHTML = '<b>'+pl(r.resultats.length,'favori')+'</b>'+filtreTxt();
+    afficher(parMois(r.resultats), 'Aucun favori pour l’instant. Ouvre une photo et appuie sur F, ou coche des photos puis « Favori ».');
+  }catch(err){ erreur(err); }
+}
+
+// ---------- préparer l'envoi ----------
+async function envoi(chemins){
+  toast('Préparation de '+pl(chemins.length,'copie')+'…');
+  try{
+    const r = await api('/api/envoi?p='+qp(chemins));
+    toast(pl(r.faits,'photo')+' '+(r.faits>1?'prêtes':'prête')+' dans « '+r.dossier.split('/').pop()+' » sur le Bureau');
+  }catch(err){ toast('Erreur : '+err.message); }
+}
+$('#s-envoi').onclick = ()=>envoi([...selection]);
+
+// ---------- chronologie ----------
+async function afficherChrono(){
+  setMode('chrono'); attente('Lecture des dates…');
+  try{
+    const r = await api('/api/chrono?annees='+ans());
+    if(mode!=='chrono') return;
+    const compte = new Map(r.mois), max = Math.max(1, ...r.mois.map(x=>x[1]));
+    const annees = [...new Set(r.mois.map(([m])=>m.slice(0,4)))].filter(a=>/^\d{4}$/.test(a)).sort().reverse();
+    const total = r.mois.reduce((n,x)=>n+x[1],0);
+    $('#info').innerHTML = '<b>'+pl(total,'fichier')+'</b> sur '+pl(annees.length,'année')+filtreTxt()+' · clique une barre (un mois) ou une année';
+    let h = '<div id="frise">';
+    annees.forEach(a=>{
+      h += '<div class="an-frise"><button data-m="'+a+'">'+a+'</button><div class="barres">';
+      for(let k=1;k<=12;k++){
+        const m = a+'-'+String(k).padStart(2,'0'), n = compte.get(m)||0;
+        h += '<button data-m="'+m+'" class="'+(n?'':'zero')+'" style="height:'+(n?Math.max(8,Math.sqrt(n/max)*100):6)+'%" title="'+moisTexte(m)+' : '+pl(n,'photo')+'"'+(n?'':' disabled')+' aria-pressed="'+(m===moisChoisi)+'"></button>';
+      }
+      h += '</div></div>';
+    });
+    h += '</div>';
+    $('#sur-grille').innerHTML = h;
+    $('#grille').innerHTML = '<div id="mois-photos"></div>';
+    $('#frise').querySelectorAll('button[data-m]').forEach(b=>b.onclick = ()=>voirMois(b.dataset.m));
+    const premier = moisChoisi && (compte.get(moisChoisi) || (/^\d{4}$/.test(moisChoisi) && (!choisies.size || choisies.has(moisChoisi)))) ? moisChoisi : (r.mois.find(([m])=>/^\d{4}-\d{2}$/.test(m))||[])[0];
+    if(premier) voirMois(premier); else $('#mois-photos').innerHTML = '<div class="vide"><p>Aucune date trouvée'+(r.statut==='en cours'?' pour l’instant : la lecture des photos est en cours.':'.')+'</p></div>';
+  }catch(err){ erreur(err); }
+}
+let jetonMois = 0;
+async function voirMois(m){
+  moisChoisi = m; const n = ++jetonMois;
+  document.querySelectorAll('#frise button[data-m]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===m));
+  try{
+    const r = await api('/api/mois?m='+m+'&annees='+ans());
+    if(mode!=='chrono' || n!==jetonMois) return;
+    const sections = /^\d{4}$/.test(m) ? parMois(r.resultats) : [{titre:moisTexte(m), sous:pl(r.total,'photo'), selTout:true, blocs:[{items:r.resultats}]}];
+    if(r.total > r.resultats.length && sections[0]) sections[0].sous += ' · les '+r.resultats.length+' plus récentes';
+    afficher(sections, 'Aucune photo ce mois-ci.');
+  }catch(err){ toast('Erreur : '+err.message); }
+}
+
+// ---------- taille ----------
+async function afficherTaille(){
+  setMode('taille');
+  $('#outils-mode').innerHTML = '<select class="choix" id="t-min" aria-label="Taille minimale">'+[1,5,10,25,50,100,500].map(v=>'<option value="'+v+'"'+(v===reglTaille.min?' selected':'')+'>≥ '+v+' Mo</option>').join('')+'</select>'
+    + '<div class="seg" role="group" aria-label="Type">'+[['tout','Tout'],['photos','Photos'],['videos','Vidéos']].map(([v,t])=>'<button data-g="'+v+'" aria-pressed="'+(v===reglTaille.genre)+'">'+t+'</button>').join('')+'</div>';
+  $('#t-min').onchange = e=>{ reglTaille.min = +e.target.value; chargerTaille(); };
+  $('#outils-mode').querySelectorAll('.seg button').forEach(b=>b.onclick = ()=>{ reglTaille.genre = b.dataset.g; $('#outils-mode').querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed', x===b)); chargerTaille(); });
+  chargerTaille();
+}
+let jetonTaille = 0;
+async function chargerTaille(){
+  attente('Recherche des fichiers les plus lourds…'); const n = ++jetonTaille;
+  try{
+    const r = await api('/api/taille?min='+reglTaille.min+'&genre='+reglTaille.genre+'&annees='+ans());
+    if(mode!=='taille' || n!==jetonTaille) return;
+    r.resultats.forEach(x=>x.badge = octets(x.taille||0));
+    $('#info').innerHTML = '<b>'+pl(r.total,'fichier')+' de '+reglTaille.min+' Mo ou plus</b> · '+octets(r.octets)+' au total'+filtreTxt()+(r.total>r.resultats.length?' · les '+r.resultats.length+' plus lourds affichés':'');
+    afficher([{blocs:[{items:r.resultats}]}], 'Aucun fichier de cette taille.');
+  }catch(err){ erreur(err); }
+}
+
+// ---------- dates et lieux à compléter ----------
+let dossiersCompl = [], voirIgnores = false, enApplication = false;
+const ICO_DATE = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+const ICO_LIEU = '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg>';
+const SOURCES_DATE = {'voisines':'date des photos voisines du dossier', 'jour du dossier':'jour écrit dans le nom du dossier', 'mois du dossier':'le 15 du mois du dossier', 'année du dossier':'1er juillet de l’année du dossier'};
+async function afficherCompleter(){
+  setMode('completer');
+  $('#outils-mode').innerHTML = '<button class="btn" id="c-ign" aria-pressed="'+voirIgnores+'">Dossiers ignorés</button><button class="btn plein" id="c-tout">Tout appliquer</button>';
+  $('#c-ign').onclick = ()=>{ voirIgnores = !voirIgnores; afficherCompleter(); };
+  $('#c-tout').onclick = toutAppliquer;
+  attente('Recherche des photos sans date ou sans lieu…');
+  try{
+    const r = await api('/api/propositions'+(voirIgnores?'?tous=1':''));
+    if(mode!=='completer') return;
+    dossiersCompl = r.dossiers; rendreCompleter(r.statut);
+  }catch(err){ erreur(err); }
+}
+function infoCompl(){
+  const l = dossiersCompl.filter(d=>!d.fait && (voirIgnores || !d.ignore));
+  const nd = l.reduce((n,d)=>n+(d.dates?d.dates.n:0),0), nl = l.reduce((n,d)=>n+(d.lieux?d.lieux.n:0),0);
+  $('#info').innerHTML = l.length ? '<b>'+pl(l.length,'dossier')+'</b> · '+pl(nd,'photo')+' sans date · '+pl(nl,'photo')+' sans lieu · vérifie, corrige si besoin, puis « Appliquer »' : '';
+  $('#c-compl').textContent = l.length || '';
+  return l;
+}
+function rendreCompleter(statut){
+  const g = $('#grille');
+  const l = infoCompl();
+  if(!l.length){
+    g.innerHTML = '<div class="vide">'+illus(false)+'<h2>Tout est complet</h2><p>'+(statut==='en cours'?'La lecture des photos est en cours : reviens dans quelques minutes.':'Chaque photo a une date et un lieu, ou ne peut pas en recevoir d’après son dossier.')+'</p></div>';
+    return;
+  }
+  g.innerHTML = '<div id="prog-compl" hidden><i></i></div>' + dossiersCompl.map((d,i)=>{
+    if(d.fait || (d.ignore && !voirIgnores)) return '';
+    const parts = d.dossier.split('/'), nom = parts.pop();
+    let h = '<div class="compl" data-i="'+i+'"><div class="c-tete"><b>'+esc(nom)+'</b><span class="c-ch">'+esc(parts.join(' / '))+'</span><span class="c-n">'+pl(d.total,'photo')+' dans le dossier</span></div>';
+    h += '<div class="c-photos">'+d.photos.map(p=>'<img loading="lazy" alt="" title="'+esc(p.split('/').pop())+'" data-p="'+esc(p)+'" src="/vignette?p='+encodeURIComponent(p)+'">').join('')+'</div>';
+    if(d.dates){
+      const meme = d.dates.de===d.dates.a;
+      h += '<label class="c-ligne on" data-k="dates"><input type="checkbox" checked>'+ICO_DATE+'<span>'+pl(d.dates.n,'photo')+' sans date →</span>'
+        + (meme ? '<input type="date" class="c-date" value="'+d.dates.de+'">' : '<span class="c-val">du '+dateCourte(d.dates.de)+' au '+dateCourte(d.dates.a)+'</span><input type="date" class="c-date" title="Facultatif : une seule date pour toutes">')
+        + '<span class="c-src">'+esc(SOURCES_DATE[d.dates.comment]||d.dates.comment)+'</span></label>';
+    }
+    if(d.lieux){
+      h += '<div class="c-ligne on" data-k="lieux"><input type="checkbox" checked aria-label="Ajouter le lieu">'+ICO_LIEU+'<span>'+pl(d.lieux.n,'photo')+' sans lieu →</span><span class="c-val">'+esc(d.lieux.ville || (d.lieux.lat.toFixed(3)+', '+d.lieux.lon.toFixed(3)))+'</span>'
+        + '<span class="c-src">d’après '+esc({'photos du même jour':'les photos du même jour','photos du dossier':'les autres photos du dossier','nom du dossier':'le nom du dossier','photos du même jour (autre dossier)':'des photos du même jour (autre dossier)'}[d.lieux.source]||d.lieux.source)+(d.lieux.varies?' (plusieurs endroits)':'')+'</span><button class="btn c-changer" type="button">Changer</button></div>';
+    }
+    h += '<div class="c-pied"><button class="btn c-ignorer" type="button">'+(d.ignore?'Ne plus ignorer':'Ignorer ce dossier')+'</button><button class="btn plein c-appliquer" type="button">Appliquer</button></div></div>';
+    return h;
+  }).join('');
+  g.querySelectorAll('.compl').forEach(c=>{
+    const d = dossiersCompl[+c.dataset.i];
+    c.querySelectorAll('.c-ligne input[type=checkbox]').forEach(cb=>cb.onchange = ()=>cb.closest('.c-ligne').classList.toggle('on', cb.checked));
+    c.querySelectorAll('.c-photos img').forEach(im=>im.onclick = ()=>api('/api/finder?p='+encodeURIComponent(im.dataset.p)));
+    const ch = c.querySelector('.c-changer');
+    if(ch) ch.onclick = ()=>changerLieu(c, d);
+    c.querySelector('.c-ignorer').onclick = async ()=>{
+      await api('/api/ignorer_dossier?dossier='+encodeURIComponent(d.dossier)+(d.ignore?'&non=1':''));
+      d.ignore = !d.ignore;
+      if(d.ignore && !voirIgnores){ c.classList.add('parti'); setTimeout(()=>{ c.remove(); infoCompl(); }, 350); } else rendreCompleter();
+      toast(d.ignore ? 'Dossier ignoré : il ne sera plus proposé' : 'Dossier de nouveau proposé');
+    };
+    c.querySelector('.c-appliquer').onclick = async ()=>{
+      try{ const r = await appliquerDossier(c, d); if(r) toast(resumeLot(r), ()=>annulerLots([r.lot], [d])); }
+      catch(err){ toast('Erreur : '+err.message); }
+    };
+  });
+}
+function changerLieu(c, d){
+  const ligne = c.querySelector('[data-k=lieux]');
+  if(ligne.querySelector('.c-saisie')) return;
+  const f = document.createElement('form'); f.className = 'c-saisie'; f.style.display = 'contents';
+  f.innerHTML = '<input type="text" placeholder="Ville (ex. Annecy, Milan)" aria-label="Ville"><button class="btn plein" type="submit">OK</button>';
+  ligne.querySelector('.c-changer').replaceWith(f); f.querySelector('input').focus();
+  f.onsubmit = async e=>{
+    e.preventDefault();
+    const q = f.querySelector('input').value.trim(); if(!q) return;
+    const r = await api('/api/geocoder?q='+encodeURIComponent(q));
+    if(!r.ville){ toast('Ville introuvable : essaie un autre nom'); return; }
+    d.lieuForce = [r.ville.lat, r.ville.lon];
+    ligne.querySelector('.c-val').textContent = r.ville.texte; ligne.querySelector('.c-src').textContent = 'choisi par toi';
+  };
+}
+async function appliquerDossier(c, d){
+  const on = k=>{ const x = c.querySelector('[data-k='+k+'] input[type=checkbox]'); return x && x.checked; };
+  const dates = on('dates'), lieux = on('lieux');
+  if(!dates && !lieux){ toast('Coche la date ou le lieu à ajouter'); return null; }
+  const di = c.querySelector('.c-date');
+  let url = '/api/completer?dossier='+encodeURIComponent(d.dossier)+'&dates='+(dates?1:0)+'&lieux='+(lieux?1:0);
+  if(dates && di && di.value && !(d.dates.de===d.dates.a && di.value===d.dates.de)) url += '&date='+di.value;
+  if(lieux && d.lieuForce) url += '&lat='+d.lieuForce[0]+'&lon='+d.lieuForce[1];
+  c.querySelectorAll('button').forEach(b=>b.disabled = true);
+  c.querySelector('.c-appliquer').textContent = 'Écriture…';
+  try{
+    const r = await api(url);
+    d.fait = true; c.classList.add('parti'); setTimeout(()=>{ c.remove(); infoCompl(); }, 350);
+    return r;
+  }catch(err){
+    c.querySelectorAll('button').forEach(b=>b.disabled = false); c.querySelector('.c-appliquer').textContent = 'Appliquer';
+    throw err;
+  }
+}
+function resumeLot(r){
+  const p = [];
+  if(r.dates) p.push(pl(r.dates,'photo')+' '+(r.dates>1?'datées':'datée'));
+  if(r.lieux) p.push(pl(r.lieux,'photo')+' '+(r.lieux>1?'localisées':'localisée'));
+  return p.join(' · ') || 'Aucune photo modifiée';
+}
+async function annulerLots(lots, dossiers){
+  let n = 0;
+  for(const l of lots.filter(Boolean)){ const r = await api('/api/annuler_completer?lot='+l); n += r.faits; }
+  dossiers.forEach(d=>d.fait = false);
+  toast(pl(n,'photo')+' '+(n>1?'remises':'remise')+' comme avant');
+  if(mode==='completer') rendreCompleter();
+}
+async function toutAppliquer(){
+  if(enApplication) return;
+  const cartes = [...$('#grille').querySelectorAll('.compl')];
+  if(!cartes.length) return;
+  enApplication = true; $('#c-tout').disabled = true;
+  const prog = $('#prog-compl'); prog.hidden = false;
+  const lots = [], faits = [], tot = {dates:0, lieux:0};
+  try{
+    for(let i=0; i<cartes.length; i++){
+      if(mode!=='completer') break;
+      const d = dossiersCompl[+cartes[i].dataset.i];
+      cartes[i].scrollIntoView({block:'nearest', behavior:'smooth'});
+      const r = await appliquerDossier(cartes[i], d);
+      if(r){ lots.push(r.lot); faits.push(d); tot.dates += r.dates; tot.lieux += r.lieux; }
+      prog.firstChild.style.width = Math.round(100*(i+1)/cartes.length)+'%';
+    }
+    toast(resumeLot(tot)+' dans '+pl(faits.length,'dossier'), ()=>annulerLots(lots, faits));
+  }catch(err){
+    toast('Arrêt : '+err.message+(lots.length ? ' · '+resumeLot(tot)+' déjà écrites' : ''), lots.length ? ()=>annulerLots(lots, faits) : null);
+  }finally{
+    enApplication = false; if($('#c-tout')) $('#c-tout').disabled = false; prog.hidden = true;
+  }
+}
+
+// ---------- doublons et photos ratées ----------
+async function afficherDoublons(){
+  setMode('doublons');
+  attente('Recherche des doublons '+(choisies.size?'('+[...choisies].sort().join(', ')+')':'dans toutes les années')+'…');
+  try{
+    const r = await api('/api/doublons?annees='+ans());
+    if(mode!=='doublons') return;
+    const MAX = 300, total = r.exactes.length + r.similaires.length;
+    const sec = (titre, sous, groupes, pre)=>({titre, sous, groupes:true, blocs: groupes.slice(0, MAX).map(g=>{
+      g.forEach((x, j)=>{ x.garde = j===0; x.badge = j===0 ? '★ Gardée' : (pre ? 'Copie · ' : '')+octets(x.taille||0); if(pre && j>0) selection.add(x.p); });
+      return {cls:'groupe', titre:'<b>'+esc(g[0].p.split('/').pop())+'</b> · '+(pre ? pl(g.length-1,'copie')+' en trop' : pl(g.length,'photo ressemblante','photos ressemblantes')), items:g};
+    })});
+    const s = [];
+    if(r.exactes.length) s.push(sec('Copies identiques', 'les copies en trop sont présélectionnées', r.exactes, true));
+    if(r.similaires.length) s.push(sec('Très ressemblantes', 'à vérifier : rien n’est présélectionné', r.similaires, false));
+    const ex = r.exactes.reduce((n,g)=>n+g.length-1,0), go = r.exactes.reduce((n,g)=>n+g.slice(1).reduce((m,x)=>m+(x.taille||0),0),0);
+    const infoBase = (ex?'<b>'+pl(ex,'copie')+' en trop</b> ('+octets(go)+')':'<b>Aucune copie identique</b>')+filtreTxt()
+      + (r.similaires.length?' · '+pl(r.similaires.length,'série')+' de photos ressemblantes':'')+(total>MAX?' · '+MAX+' premiers groupes affichés':'');
+    $('#info').innerHTML = infoBase+' · <span class="acc">recherche des photos ratées…</span>';
+    afficher(s, 'Recherche des photos ratées…');
+    try{
+      const rr = await api('/api/ratees?annees='+ans());
+      if(mode!=='doublons') return;
+      const blocs = ['floue','sombre','brulee','erreur'].map(k=>{ const l = rr.filter(x=>x.raison===k).slice(0,150); l.forEach(x=>x.badge = RAISONS[k][1]); return {titre:'<b>'+RAISONS[k][0]+'</b>'+pl(l.length,'photo'), items:l}; }).filter(b=>b.items.length);
+      if(blocs.length) vue.push({titre:'Photos ratées', sous:'floues, trop sombres, brûlées ou prises par erreur · rien n’est présélectionné', blocs});
+      $('#info').innerHTML = infoBase+' · '+pl(rr.length,'photo ratée','photos ratées')+' possible'+(rr.length>1?'s':'');
+    }catch(err){ toast('Photos ratées : '+err.message); $('#info').innerHTML = infoBase; }
+    vue.vide = 'Aucun doublon ni photo ratée ici. Tout est propre !';
+    rendu(false);
+  }catch(err){ erreur(err); }
+}
+
+// ---------- personnes ----------
+let attentePers = null;
+async function majPersonnesCompte(){
+  try{ const r = await api('/api/personnes'); const n = r.personnes.filter(x=>!x.nom).length;
+    $('#noms-connus').innerHTML = [...new Set(r.personnes.filter(x=>x.nom).map(x=>x.nom))].sort((a,b)=>a.localeCompare(b,'fr')).map(x=>'<option value="'+esc(x)+'">').join(''); const c = $('#c-pers'); c.textContent = n>99?'99+':n; c.classList.toggle('on', n>0); return r; }catch(e){ return null; }
+}
+async function afficherPersonnes(){
+  if(mode!=='personnes'){ setMode('personnes'); attente('Chargement des personnes…'); }
+  const r = await majPersonnesCompte();
+  if(mode!=='personnes') return;
+  if(!r){ erreur(new Error('Impossible de charger les personnes.')); return; }
+  const enCours = r.statut==='en cours', a = r.personnes.filter(x=>x.nom).length, b = r.personnes.length-a;
+  $('#info').innerHTML = '<b>'+pl(a,'personne nommée','personnes nommées')+'</b> · '+b+' à nommer'+(enCours?' · <span class="acc">analyse des visages : '+esc(r.message)+'</span>':'');
+  if(!document.querySelector('.perso input')) rendrePersonnes(r.personnes, enCours);
+  clearTimeout(attentePers);
+  if(enCours) attentePers = setTimeout(()=>{ if(mode==='personnes') afficherPersonnes(); }, 30000);
+}
+let personnesConnues = [];
+function rendrePersonnes(liste, enCours){
+  personnesConnues = liste;
+  resultats = []; vue = [];
+  const g = $('#grille');
+  if(!liste.length){ g.innerHTML = '<div class="vide">'+illus(enCours)+'<p>'+(enCours?'Analyse des visages en cours… les premières personnes apparaîtront dans quelques minutes.':'Aucun visage trouvé pour l’instant.')+'</p></div>'; return; }
+  const nommes = liste.filter(x=>x.nom), autres = liste.filter(x=>!x.nom);
+  let h = '';
+  const bloc = (titre, sous, l)=>{ if(!l.length) return; h += '<div class="entete"><h3>'+titre+'</h3><small>'+sous+'</small></div><div class="personnes">'+l.map(x=>
+    '<div class="perso" data-k="'+liste.indexOf(x)+'"><img class="vis" loading="lazy" alt="" src="/visage?id='+x.visage+'">'
+    +'<button class="nom'+(x.nom?'':' sans-nom')+'"><span>'+(x.nom?esc(x.nom):'Ajouter un nom')+'</span>'+ICO.crayon+'</button><div class="nb">'+pl(x.n,'photo')+'</div>'
+    +'<button class="verif">Vérifier les visages</button></div>').join('')+'</div>'; };
+  bloc('Personnes', 'clique sur un visage pour voir ses photos', nommes);
+  bloc('À nommer', 'les plus fréquentes d’abord · donne le même nom à deux visages pour les réunir', autres);
+  g.innerHTML = h;
+  g.querySelectorAll('.perso').forEach(d=>{
+    const x = liste[+d.dataset.k];
+    d.querySelector('.vis').onclick = ()=>voirPersonne(x);
+    d.querySelector('.nom').onclick = ()=>editerNom(d, x);
+    d.querySelector('.verif').onclick = ()=>afficherVisages(x);
+  });
+}
+function editerNom(d, x){
+  const n = d.querySelector('.nom'), inp = document.createElement('input');
+  inp.value = x.nom; inp.placeholder = 'Prénom'; inp.setAttribute('list','noms-connus'); inp.setAttribute('aria-label','Nom de la personne'); n.replaceWith(inp); inp.focus(); inp.select();
+  let fini = false;
+  const valider = async garder=>{
+    if(fini) return; fini = true;
+    const nom = inp.value.trim();
+    if(garder && nom!==x.nom){
+      try{
+        const ancien = x.nom, fusion = nom && personnesConnues.some(y=>y.nom===nom && y!==x);
+        await api('/api/nommer?groupe='+x.groupe+(nom?'&nom='+encodeURIComponent(nom):'&effacer=1')+(ancien?'&ancien='+encodeURIComponent(ancien):''));
+        toast(fusion ? 'Réuni avec « '+nom+' »' : nom ? 'Nommé « '+nom+' »' : 'Nom retiré', fusion ? null : async ()=>{
+          await api('/api/nommer?groupe='+x.groupe+(ancien?'&nom='+encodeURIComponent(ancien):'&effacer=1')+(nom?'&ancien='+encodeURIComponent(nom):'')); if(mode==='personnes') afficherPersonnes(); });
+      }catch(err){ toast('Erreur : '+err.message); }
+    }
+    inp.remove(); afficherPersonnes();
+  };
+  inp.onkeydown = e=>{ if(e.key==='Enter') valider(true); if(e.key==='Escape'){ e.stopPropagation(); valider(false); } };
+  inp.onblur = ()=>valider(true);
+}
+// ---------- vérifier les visages d'une personne ----------
+let persCourante = null;
+async function afficherVisages(x){
+  persCourante = x; setMode('visages');
+  $('#titre').textContent = x.nom ? 'Visages de '+x.nom : 'Visages sans nom';
+  $('#outils-mode').innerHTML = '<button class="btn" id="retour-pers">← Personnes</button>';
+  $('#retour-pers').onclick = ()=>ouvrir('personnes');
+  attente('Chargement des visages…');
+  try{
+    const r = await api('/api/visages?'+(x.nom ? 'nom='+encodeURIComponent(x.nom) : 'groupe='+x.groupe));
+    if(mode!=='visages') return;
+    $('#info').innerHTML = '<b>'+pl(r.total,'visage')+'</b>'+(r.total>r.visages.length?' · les '+r.visages.length+' plus récents':'')
+      +' · coche (ou entoure à la souris) ceux qui ne sont pas '+(x.nom?esc(x.nom):'la même personne')+', puis donne-leur le bon prénom ou retire-les';
+    afficher(parMois(r.visages.map(v=>({p:'visage:'+v.id, vid:v.id, rel:v.p, d:v.d})), 'visage').map(s=>({...s, selTout:true})), 'Aucun visage.');
+  }catch(err){ erreur(err); }
+}
+async function corrigerVisages(nom){
+  const ids = resultats.filter(x=>selection.has(x.p)).map(x=>x.vid);
+  if(!ids.length) return;
+  try{
+    await api('/api/nommer_visages?ids='+encodeURIComponent(JSON.stringify(ids))+'&nom='+encodeURIComponent(nom));
+    toast(pl(ids.length,'visage')+(nom ? ' '+(ids.length>1?'attribués':'attribué')+' à « '+nom+' »' : ' '+(ids.length>1?'retirés':'retiré')));
+    $('#s-nom').value = ''; afficherVisages(persCourante); majPersonnesCompte();
+  }catch(err){ toast('Erreur : '+err.message); }
+}
+$('#s-nommer').onclick = ()=>{ const n = $('#s-nom').value.trim(); if(n) corrigerVisages(n); else { $('#s-nom').focus(); toast('Tape d’abord le prénom.'); } };
+$('#s-nom').onkeydown = e=>{ if(e.key==='Enter') $('#s-nommer').click(); e.stopPropagation(); };
+$('#s-pas').onclick = ()=>corrigerVisages('');
+
+async function voirPersonne(x){
+  if(x.nom){ $('#q').value = x.nom; chercher(x.nom); return; }
+  derniereRecherche = ''; setMode('recherche'); attente('Chargement…');
+  try{
+    const r = await api('/api/groupe?g='+x.groupe);
+    $('#info').innerHTML = '<b>'+pl(r.resultats.length,'photo')+'</b> de cette personne · nomme-la dans « Personnes » pour la retrouver par son prénom';
+    afficher(parMois(r.resultats), 'Aucune photo.');
+  }catch(err){ erreur(err); }
+}
+
+// ---------- carte ----------
+let carte = null, grappes = null, points = [], totalZone = 0, attenteGps = null, aPlacer = [];
+function charger_leaflet(){
+  if(window.L) return Promise.resolve();
+  ['/carte/leaflet.css','/carte/MarkerCluster.css'].forEach(h=>{ const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = h; document.head.appendChild(c); });
+  const js = src => new Promise((ok, ko)=>{ const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = ()=>ko(new Error('carte indisponible')); document.head.appendChild(e); });
+  return js('/carte/leaflet.js').then(()=>js('/carte/leaflet.markercluster.js'));
+}
+function zoneVisible(){
+  if(!carte || mode!=='carte') return;
+  const b = carte.getBounds();
+  const dedans = points.filter(x=>b.contains([x.lat, x.lon])).sort((a,c)=>(c.d||'').localeCompare(a.d||''));
+  totalZone = dedans.length;
+  $('#info').innerHTML = '<b>'+pl(totalZone,'photo')+' dans la zone visible</b>'+filtreTxt()+(totalZone>150?' · les 150 plus récentes sous la carte':'')+' · '+pl(points.length,'photo géolocalisée','photos géolocalisées')+' au total';
+  afficher([{blocs:[{items:dedans.slice(0,150)}]}], 'Aucune photo géolocalisée dans cette zone. Dézoome ou déplace la carte.');
+}
+async function chargerPoints(){
+  const r = await api('/api/gps?annees='+ans());
+  points = r.points.map(([p, lat, lon, d, w, h, fav])=>({p, lat, lon, d, w, h, fav}));
+  $('#carte-msg').textContent = r.statut==='en cours' ? '⟳ Lecture des photos en cours ('+r.message+') : la carte se complète toute seule' : pl(points.length,'photo géolocalisée','photos géolocalisées');
+  clearTimeout(attenteGps);
+  if(r.statut==='en cours') attenteGps = setTimeout(()=>{ if(mode==='carte') chargerPoints().then(dessiner); }, 8000);
+}
+function dessiner(){
+  if(!grappes) return;
+  grappes.clearLayers();
+  const icone = L.divIcon({className:'', html:'<div class="point-photo"></div>', iconSize:[12,12]});
+  grappes.addLayers(points.map(x=>{
+    const m = L.marker([x.lat, x.lon], {icon: icone});
+    m.on('click', ()=>{
+      const el = document.createElement('div'), d = x.p.split('/');
+      el.innerHTML = '<img src="/vignette?p='+encodeURIComponent(x.p)+'" alt=""><div class="pl">'+esc(dateLongue(x.d)[0])+' · '+esc(d[d.length-2]||'')+'</div>';
+      el.querySelector('img').onclick = ()=>{
+        let i = resultats.findIndex(y=>y.p===x.p);
+        if(i<0){ afficher([{blocs:[{items:[x, ...resultats]}]}], vue.vide); i = 0; }
+        montrer(i);
+      };
+      m.bindPopup(el).openPopup();
+    });
+    return m;
+  }));
+  zoneVisible();
+}
+async function afficherCarte(centre){
+  setMode('carte'); attente('Chargement de la carte…');
+  try{
+    await charger_leaflet();
+    if(!carte){
+      carte = L.map('carte', {zoomControl:true, worldCopyJump:true}).setView([46.6, 2.4], 5);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19, className:'tuiles-sombres'}).addTo(carte);
+      grappes = L.markerClusterGroup({chunkedLoading:true, showCoverageOnHover:false, maxClusterRadius:50,
+        iconCreateFunction: c=>{ const n = c.getChildCount(), cl = n<50?'':n<500?' moy':' gros', t = n<50?34:n<500?42:52;
+          return L.divIcon({html:'<div class="grappe'+cl+'" style="width:'+t+'px;height:'+t+'px">'+n+'</div>', className:'', iconSize:[t,t]}); }});
+      carte.addLayer(grappes);
+      carte.on('moveend', zoneVisible);
+      carte.on('click', proposerPlacement);
+    }
+    setTimeout(()=>carte.invalidateSize(), 50);
+    await chargerPoints();
+    if(mode!=='carte') return;
+    dessiner();
+    if(centre) carte.setView(centre, 15);
+    else if(points.length) carte.fitBounds(L.latLngBounds(points.map(x=>[x.lat,x.lon])), {padding:[30,30], maxZoom:12});
+  }catch(err){ erreur(err); }
+}
+function arreterPlacement(){ aPlacer = []; document.body.classList.remove('mode-placer'); if(carte) carte.closePopup(); }
+$('#placer-stop').onclick = arreterPlacement;
+async function placerSurCarte(liste){
+  if(mode!=='carte') await afficherCarte(); else viderSelection();
+  if(!carte) return;
+  aPlacer = liste; document.body.classList.add('mode-placer');
+  $('#placer-mini').innerHTML = liste.slice(0,5).map(p=>'<img alt="" src="/vignette?p='+encodeURIComponent(p)+'">').join('');
+  $('#placer-txt').innerHTML = 'Clique où '+(liste.length>1?'ont été prises les <b>'+pl(liste.length,'photo')+'</b>':'a été prise <b>la photo</b>');
+}
+$('#s-placer').onclick = ()=>placerSurCarte([...selection]);
+function proposerPlacement(e){
+  if(!aPlacer.length) return;
+  const liste = aPlacer, b = document.createElement('button'), lib = 'Placer '+(liste.length>1?'les '+pl(liste.length,'photo'):'la photo')+' ici';
+  b.className = 'btn plein'; b.textContent = lib;
+  b.onclick = async ()=>{
+    b.disabled = true; b.textContent = 'Écriture dans les photos…';
+    try{
+      const r = await api('/api/placer?p='+qp(liste)+'&lat='+e.latlng.lat.toFixed(6)+'&lon='+e.latlng.wrap().lng.toFixed(6));
+      arreterPlacement();
+      const rate = liste.length - r.faits.length;
+      toast(pl(r.faits.length,'photo')+' '+(r.faits.length>1?'placées':'placée')+' sur la carte'+(rate?' · '+rate+' non '+(rate>1?'modifiées':'modifiée'):''), async ()=>{
+        const rr = await api('/api/annuler_gps?p='+qp(r.faits));
+        toast(pl(rr.faits.length,'photo')+' '+(rr.faits.length>1?'remises':'remise')+' comme avant');
+        if(mode==='carte'){ await chargerPoints(); dessiner(); }
+      });
+      await chargerPoints(); dessiner();
+    }catch(err){ b.disabled = false; b.textContent = lib; toast('Erreur : '+err.message); }
+  };
+  L.popup().setLatLng(e.latlng).setContent(b).openOn(carte);
+}
+
+// ---------- visionneuse ----------
+let zoom = false, jetonInfos = 0;
+function montrer(i){
+  if(!resultats.length) return fermerBoite();
+  courant = (i+resultats.length)%resultats.length;
+  const x = resultats[courant], img = $('#grande');
+  zoom = false; img.classList.remove('zoom'); img.style.transform = ''; img.style.transformOrigin = '';
+  $('#scene').classList.add('charge');
+  img.onload = ()=>$('#scene').classList.remove('charge');
+  img.onerror = ()=>$('#scene').classList.remove('charge');
+  img.src = '/grande?p='+encodeURIComponent(x.p);
+  const suiv = resultats[(courant+1)%resultats.length]; if(suiv) (new Image()).src = '/grande?p='+encodeURIComponent(suiv.p);
+  $('#compteur').textContent = (courant+1)+' / '+resultats.length;
+  const [d1, d2] = dateLongue(x.d); $('#p-date').textContent = d1; $('#p-heure').textContent = d2;
+  $('#p-fichier').textContent = x.p.split('/').pop(); $('#p-dossier').textContent = x.p.split('/').slice(0,-1).join(' / ');
+  $('#p-lieu').innerHTML = '<span style="color:var(--discret)">…</span>'; $('#p-pers-bloc').style.display = 'none';
+  $('#btn-fav').setAttribute('aria-pressed', !!x.fav);
+  $('#f-date').hidden = true;
+  $('#ouvrir').textContent = x.video ? '▶ Lire la vidéo' : 'Ouvrir';
+  $('#boite').classList.add('on'); $('#fermer').focus({preventScroll:true});
+  const n = ++jetonInfos;
+  api('/api/infos?p='+encodeURIComponent(x.p)).then(d=>{
+    if(n!==jetonInfos) return;
+    const [a, b] = dateLongue(d.date); $('#p-date').textContent = a; $('#p-heure').textContent = [b, d.appareil].filter(Boolean).join(' · ');
+    $('#p-dater').textContent = /^\d{4}-\d{2}-\d{2}/.test(d.date||'') ? 'Modifier' : 'Dater la photo';
+    $('#p-fichier').textContent = d.fichier+' · '+octets(d.taille)+(d.w?' · '+d.w+'×'+d.h:'');
+    if(d.lat!=null){
+      $('#p-lieu').innerHTML = (d.ville ? '<div id="p-ville">'+esc(d.ville)+'</div>' : '')+'<div class="mono">'+d.lat.toFixed(4)+', '+d.lon.toFixed(4)+'</div>';
+      miniCarte(d.lat, d.lon);
+    } else {
+      $('#mini-carte').hidden = true;
+      $('#p-lieu').innerHTML = '<span style="color:rgba(235,235,245,.5)">Lieu inconnu</span><br><button class="btn" id="placer-un" style="margin-top:8px">Placer sur la carte</button>';
+      $('#placer-un').onclick = ()=>{ fermerBoite(); placerSurCarte([x.p]); };
+    }
+    const pers = d.personnes || [];
+    $('#p-pers-bloc').style.display = pers.length ? '' : 'none';
+    $('#p-pers').innerHTML = pers.map(p=>'<button>'+esc(p)+'</button>').join('');
+    $('#p-pers').querySelectorAll('button').forEach(b=>b.onclick = ()=>{ fermerBoite(); $('#q').value = b.textContent; chercher(b.textContent); });
+  }).catch(()=>{ if(n===jetonInfos) $('#p-lieu').textContent = '—'; });
+}
+let mini = null, miniPoint = null;
+async function miniCarte(lat, lon){
+  const el = $('#mini-carte'); el.hidden = false;
+  try{ await charger_leaflet(); }catch(e){ el.hidden = true; return; }
+  if(!mini){
+    mini = L.map(el, {zoomControl:false, attributionControl:false, dragging:false, scrollWheelZoom:false, doubleClickZoom:false, boxZoom:false, keyboard:false});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, className:'tuiles-sombres'}).addTo(mini);
+    miniPoint = L.marker([lat, lon], {icon: L.divIcon({className:'', html:'<div class="point-photo"></div>', iconSize:[12,12]})}).addTo(mini);
+    el.onclick = ()=>{ const c = miniPoint.getLatLng(); fermerBoite(); afficherCarte([c.lat, c.lng]); };
+  }
+  mini.invalidateSize(); mini.setView([lat, lon], 12); miniPoint.setLatLng([lat, lon]);
+}
+// ---------- dater une photo ----------
+async function ecrireDate(chemins, jour, heure){
+  const r = await api('/api/dater?p='+qp(chemins)+'&date='+jour+(heure?'&heure='+heure:''));
+  const faits = new Set(r.faits);
+  resultats.forEach(x=>{ if(faits.has(x.p)) x.d = jour; });
+  rafraichir();
+  const rate = chemins.length - r.faits.length;
+  toast(pl(r.faits.length,'photo')+' '+(r.faits.length>1?'datées':'datée')+' du '+dateCourte(jour)+(rate?' · '+rate+' non '+(rate>1?'modifiées':'modifiée'):''), async ()=>{
+    const rr = await api('/api/annuler_date?p='+qp(r.faits));
+    toast(pl(rr.faits.length,'photo')+' '+(rr.faits.length>1?'remises':'remise')+' comme avant');
+    if(mode==='chrono') afficherChrono(); else if(vue.length) ouvrir(mode);
+  });
+  return r.faits;
+}
+$('#p-dater').onclick = ()=>{
+  const x = resultats[courant], d = x.d && x.d.length===10 ? x.d : '';
+  $('#d-jour').value = d; $('#d-heure').value = ''; $('#f-date').hidden = false; $('#d-jour').focus();
+};
+$('#d-annuler').onclick = ()=>{ $('#f-date').hidden = true; };
+$('#f-date').onsubmit = async e=>{
+  e.preventDefault();
+  try{ await ecrireDate([resultats[courant].p], $('#d-jour').value, $('#d-heure').value); $('#f-date').hidden = true; montrer(courant); }
+  catch(err){ toast('Erreur : '+err.message); }
+};
+$('#s-dater').onclick = ()=>{
+  const n = selection.size; $('#pop-date-txt').textContent = 'Date des '+pl(n,'photo')+' :';
+  $('#pd-jour').value = ''; $('#pd-heure').value = ''; $('#pop-date').hidden = false; $('#pd-jour').focus();
+};
+$('#pd-annuler').onclick = ()=>{ $('#pop-date').hidden = true; };
+$('#pop-date').onsubmit = async e=>{
+  e.preventDefault();
+  try{ await ecrireDate([...selection], $('#pd-jour').value, $('#pd-heure').value); $('#pop-date').hidden = true; }
+  catch(err){ toast('Erreur : '+err.message); }
+};
+
+function fermerBoite(){ $('#boite').classList.remove('on'); $('#grande').removeAttribute('src'); }
+$('#fermer').onclick = fermerBoite;
+$('#prec').onclick = ()=>montrer(courant-1);
+$('#suiv').onclick = ()=>montrer(courant+1);
+$('#grande').onclick = e=>{
+  const img = e.currentTarget, r = img.getBoundingClientRect();
+  zoom = !zoom; img.classList.toggle('zoom', zoom);
+  img.style.transformOrigin = ((e.clientX-r.left)/r.width*100)+'% '+((e.clientY-r.top)/r.height*100)+'%';
+  img.style.transform = zoom ? 'scale(2.5)' : '';
+};
+$('#grande').onmousemove = e=>{
+  if(!zoom) return;
+  const img = e.currentTarget, r = $('#scene').getBoundingClientRect();
+  img.style.transformOrigin = ((e.clientX-r.left)/r.width*100)+'% '+((e.clientY-r.top)/r.height*100)+'%';
+};
+$('#finder').onclick = ()=>api('/api/finder?p='+encodeURIComponent(resultats[courant].p)).catch(err=>toast(err.message));
+$('#ouvrir').onclick = ()=>api('/api/ouvrir?p='+encodeURIComponent(resultats[courant].p)).catch(err=>toast(err.message));
+$('#b-envoi').onclick = ()=>envoi([resultats[courant].p]);
+$('#btn-fav').onclick = async ()=>{
+  const x = resultats[courant], on = !x.fav;
+  try{ await favori([x.p], on); $('#btn-fav').setAttribute('aria-pressed', on); toast(on ? 'Ajoutée aux favoris' : 'Retirée des favoris'); rafraichir(); }
+  catch(err){ toast('Erreur : '+err.message); }
+};
+$('#poub-grande').onclick = async ()=>{
+  const i = courant, faits = await corbeille([resultats[i].p]);
+  if(faits) resultats.length ? montrer(Math.min(i, resultats.length-1)) : fermerBoite();
+};
+
+// ---------- comparer ----------
+let compZoom = false;
+$('#s-comp').onclick = ()=>{
+  const l = resultats.filter(x=>selection.has(x.p)).slice(0,4);
+  const g = $('#comp-grille');
+  g.style.gridTemplateColumns = 'repeat('+(l.length>2 && innerWidth<1100 ? 2 : l.length)+',1fr)';
+  g.innerHTML = l.map((x,k)=>'<div class="comp" data-k="'+k+'"><div class="cadre-c"><img alt="" src="/grande?p='+encodeURIComponent(x.p)+'"></div>'
+    +'<div class="pied-c"><span>'+esc(dateLongue(x.d)[0])+(x.w?' · '+x.w+'×'+x.h:'')+'</span><button class="btn plein">Garder celle-ci</button></div></div>').join('');
+  compZoom = false;
+  g.querySelectorAll('.comp').forEach(c=>{
+    const x = l[+c.dataset.k];
+    c.querySelector('.btn').onclick = async ()=>{
+      const autres = l.filter(y=>y!==x).map(y=>y.p);
+      fermerComp(); await corbeille(autres);
+    };
+    const cadre = c.querySelector('.cadre-c');
+    cadre.onclick = e=>{ compZoom = !compZoom; zoomComp(e, cadre); };
+    cadre.onmousemove = e=>{ if(compZoom) zoomComp(e, cadre); };
+  });
+  $('#comparer').classList.add('on'); $('#comp-fermer').focus();
+};
+function zoomComp(e, cadre){
+  const r = cadre.getBoundingClientRect(), o = ((e.clientX-r.left)/r.width*100)+'% '+((e.clientY-r.top)/r.height*100)+'%';
+  document.querySelectorAll('#comp-grille img').forEach(im=>{ im.style.transformOrigin = o; im.style.transform = compZoom ? 'scale(3)' : ''; });
+}
+const fermerComp = ()=>$('#comparer').classList.remove('on');
+$('#comp-fermer').onclick = fermerComp;
+
+// ---------- aide ----------
+function montrerAide(){ $('#aide').classList.add('on'); $('#aide-fermer').focus(); }
+$('#btn-aide').onclick = montrerAide;
+$('#aide-fermer').onclick = ()=>$('#aide').classList.remove('on');
+$('#aide').onclick = e=>{ if(e.target.id==='aide') $('#aide').classList.remove('on'); };
+
+// ---------- clavier ----------
+document.addEventListener('keydown', e=>{
+  const saisie = e.target.matches('input,textarea,select');
+  if($('#aide').classList.contains('on')){ if(e.key==='Escape') $('#aide').classList.remove('on'); return; }
+  if($('#comparer').classList.contains('on')){ if(e.key==='Escape') fermerComp(); return; }
+  if(e.key.toLowerCase()==='f' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); fermerBoite(); fermerComp(); $('#q').focus(); $('#q').select(); return; }
+  if($('#boite').classList.contains('on')){
+    if(e.key==='Escape' || e.key===' '){ e.preventDefault(); fermerBoite(); }
+    else if(e.key==='ArrowLeft') montrer(courant-1);
+    else if(e.key==='ArrowRight') montrer(courant+1);
+    else if(e.key==='Backspace' && e.metaKey){ e.preventDefault(); $('#poub-grande').click(); }
+    else if(e.key.toLowerCase()==='f' && !e.metaKey && !e.ctrlKey) $('#btn-fav').click();
+    else if(e.key.toLowerCase()==='i' && !e.metaKey && !e.ctrlKey) $('#boite').classList.toggle('sans-infos');
+    else if(e.key==='Tab'){ // garde le focus dans la visionneuse
+      const f = [...$('#boite').querySelectorAll('button')].filter(b=>b.offsetParent);
+      if(e.shiftKey && document.activeElement===f[0]){ e.preventDefault(); f[f.length-1].focus(); }
+      else if(!e.shiftKey && document.activeElement===f[f.length-1]){ e.preventDefault(); f[0].focus(); }
+    }
+    return;
+  }
+  if(saisie) return;
+  if(e.key==='Escape'){ if(aPlacer.length) arreterPlacement(); else { viderSelection(); choixActif(false); } }
+  else if(e.key===' ' && resultats.length){  // aperçu rapide, comme dans le Finder
+    e.preventDefault();
+    const i = survolI>=0 && resultats[survolI] ? survolI : resultats.findIndex(x=>selection.has(x.p));
+    montrer(i>=0 ? i : 0);
+  }
+  else if(e.key==='/'){ e.preventDefault(); $('#q').focus(); }
+  else if(e.key.toLowerCase()==='a' && e.metaKey && resultats.length){ e.preventDefault(); resultats.forEach(x=>selection.add(x.p)); majTuiles(); }
+  else if(mode==='visages') return;
+  else if(e.key==='Backspace' && e.metaKey && selection.size){ e.preventDefault(); corbeille([...selection]); }
+  else if(e.key.toLowerCase()==='f' && !e.metaKey && !e.ctrlKey && selection.size) $('#s-fav').click();
+});
+
+setMode('recherche'); accueil(); charger();
+</script>
+</body>
+</html>
