@@ -28,7 +28,7 @@
   }
   body[data-mode="chrono"]{--accent:var(--orange)} body[data-mode="carte"]{--accent:var(--vert)}
   body[data-mode="personnes"],body[data-mode="visages"]{--accent:var(--violet)} body[data-mode="favoris"]{--accent:var(--corail)}
-  body[data-mode="taille"]{--accent:var(--indigo)} body[data-mode="completer"]{--accent:var(--cyan)} body[data-mode="doublons"]{--accent:var(--rose)}
+  body[data-mode="taille"]{--accent:var(--indigo)} body[data-mode="completer"]{--accent:var(--cyan)} body[data-mode="evenements"]{--accent:var(--orange)} body[data-mode="doublons"]{--accent:var(--rose)}
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
   body{background:var(--contenu);color:var(--texte);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Helvetica Neue",sans-serif;
@@ -352,6 +352,8 @@
   .compl .c-val{font-weight:600}
   .compl .c-pied{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
   .compl.off .c-ligne:not(.on){opacity:.45}
+  .compl .c-nom{flex:1;min-width:260px}
+  .compl .c-mots{color:var(--doux);font-size:12px}
   #prog-compl{max-width:860px;margin:0 auto 14px;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
   #prog-compl i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 </style>
@@ -373,6 +375,7 @@
   <button class="onglet secondaire" data-m="favoris" style="--c:var(--corail)"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="txt-o">Favoris</span></button>
   <div class="rubrique">Rangement</div>
   <button class="onglet secondaire" data-m="taille" style="--c:var(--indigo)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></svg><span class="txt-o">Taille</span></button>
+  <button class="onglet secondaire" data-m="evenements" style="--c:var(--orange)"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="M12 10.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/></svg><span class="txt-o">Événements</span><span class="compte" id="c-ev"></span></button>
   <button class="onglet secondaire" data-m="completer" style="--c:var(--cyan)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15 15.5l2 2 3.5-4" /></svg><span class="txt-o">Dates et lieux</span><span class="compte" id="c-compl"></span></button>
   <button class="onglet secondaire" data-m="doublons" style="--c:var(--rose)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="txt-o">Doublons</span></button>
   <button class="onglet bas" id="btn-aide" aria-label="Aide et raccourcis" style="--c:var(--bleu)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg><span class="txt-o">Aide</span></button>
@@ -381,6 +384,7 @@
 <div id="menu-plus" role="menu">
   <button class="onglet" data-m="favoris" style="--c:var(--corail)"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="txt-o">Favoris</span></button>
   <button class="onglet" data-m="taille" style="--c:var(--indigo)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></svg><span class="txt-o">Taille</span></button>
+  <button class="onglet" data-m="evenements" style="--c:var(--orange)"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="M12 10.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/></svg><span class="txt-o">Événements</span></button>
   <button class="onglet" data-m="completer" style="--c:var(--cyan)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15 15.5l2 2 3.5-4" /></svg><span class="txt-o">Dates et lieux</span></button>
   <button class="onglet" data-m="doublons" style="--c:var(--rose)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="txt-o">Doublons</span></button>
   <button class="onglet" data-aide="1" style="--c:var(--bleu)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg><span class="txt-o">Aide</span></button>
@@ -490,7 +494,7 @@ const ICO = {
   coeur:'<svg class="coeur" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>'
 };
 const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-const TITRES = {visages:'Visages', recherche:'Recherche', chrono:'Chronologie', carte:'Carte', personnes:'Personnes', favoris:'Favoris', taille:'Fichiers les plus lourds', completer:'Dates et lieux à compléter', doublons:'Doublons et photos ratées'};
+const TITRES = {visages:'Visages', recherche:'Recherche', chrono:'Chronologie', carte:'Carte', personnes:'Personnes', favoris:'Favoris', taille:'Fichiers les plus lourds', evenements:'Ranger par événement', completer:'Dates et lieux à compléter', doublons:'Doublons et photos ratées'};
 const RAISONS = {floue:['Floues ou bougées','Floue'], sombre:['Trop sombres','Sombre'], brulee:['Brûlées','Brûlée'], erreur:['Prises par erreur ?','Par erreur ?']};
 
 let mode = 'recherche', choisies = new Set(), vue = [], resultats = [], selection = new Set(), ancre = -1, courant = -1;
@@ -555,6 +559,7 @@ function ouvrir(m){
   else if(m==='taille') afficherTaille();
   else if(m==='doublons') afficherDoublons();
   else if(m==='completer') afficherCompleter();
+  else if(m==='evenements') afficherEvenements();
 }
 function illus(anim){ return '<svg class="illus'+(anim?' cherche':'')+'" viewBox="0 0 100 100" aria-hidden="true"><circle class="verre" cx="42" cy="42" r="26"/><circle class="anneau" cx="42" cy="42" r="26"/><path class="reflet" d="M28 36a15 15 0 0 1 10-10"/><path class="manche" d="M61 61l20 20"/></svg>'; }
 function attente(txt){ $('#grille').innerHTML = '<div class="vide">'+illus(true)+'<p>'+esc(txt)+'</p></div>'; }
@@ -1013,6 +1018,121 @@ async function annulerLots(lots, dossiers){
   toast(pl(n,'photo')+' '+(n>1?'remises':'remise')+' comme avant');
   if(mode==='completer') rendreCompleter();
 }
+// ---------- ranger par événement de l'agenda ----------
+let evts = [], voirIgnoresEv = false, enRangement = false;
+const ICO_DOSSIER = '<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/></svg>';
+const ICO_MOT = '<svg viewBox="0 0 24 24"><path d="M3.5 12.5l8-8H20v8.5l-8 8z"/><circle cx="15.5" cy="8.5" r="1.4"/></svg>';
+function joursEv(e){
+  const d = e.debut.slice(0,10), f0 = e.fin.slice(0,10);
+  let f = f0;
+  if(e.journee){ const x = new Date(f0+'T12:00'); x.setDate(x.getDate()-1); f = x.toISOString().slice(0,10); }
+  const h = !e.journee ? ' · '+e.debut.slice(11,16)+'–'+e.fin.slice(11,16) : '';
+  return (d===f ? 'le '+dateCourte(d) : 'du '+dateCourte(d)+' au '+dateCourte(f)) + h;
+}
+async function afficherEvenements(){
+  setMode('evenements');
+  $('#outils-mode').innerHTML = '<button class="btn" id="e-ign" aria-pressed="'+voirIgnoresEv+'">Événements ignorés</button><button class="btn plein" id="e-tout">Tout ranger</button>';
+  $('#e-ign').onclick = ()=>{ voirIgnoresEv = !voirIgnoresEv; afficherEvenements(); };
+  $('#e-tout').onclick = toutRanger;
+  attente('Lecture de l’agenda et des dates des photos…');
+  try{
+    const r = await api('/api/evenements'+(voirIgnoresEv?'?tous=1':''));
+    if(mode!=='evenements') return;
+    evts = r.evenements; rendreEvenements(r);
+  }catch(err){ erreur(err); }
+}
+function infoEv(maj){
+  const l = evts.filter(e=>!e.fait && (voirIgnoresEv || !e.ignore));
+  const n = l.reduce((k,e)=>k+e.nb_photos,0);
+  $('#info').innerHTML = l.length ? '<b>'+pl(l.length,'événement')+'</b> · '+pl(n,'photo')+' à ranger · vérifie le nom, puis « Ranger »'+(maj?' · agenda du '+dateCourte(maj.slice(0,10)):'') : '';
+  $('#c-ev').textContent = l.length || '';
+  return l;
+}
+function rendreEvenements(r){
+  const g = $('#grille');
+  const l = infoEv(r && r.agenda);
+  if(!l.length){
+    g.innerHTML = '<div class="vide">'+illus(false)+'<h2>'+(r && r.sans_agenda ? 'Agenda pas encore relié' : 'Rien à ranger')+'</h2><p>'+
+      (r && r.sans_agenda ? 'Demande à Claude de mettre à jour l’agenda de Loupe : il y copiera les événements de ton Google Agenda.' :
+       'Les photos prises pendant tes événements sont déjà dans un dossier à leur nom.')+'</p></div>';
+    return;
+  }
+  g.innerHTML = '<div id="prog-compl" hidden><i></i></div>' + evts.map((e,i)=>{
+    if(e.fait || (e.ignore && !voirIgnoresEv)) return '';
+    let h = '<div class="compl" data-i="'+i+'"><div class="c-tete"><b>'+esc(e.titre_agenda)+'</b><span class="c-ch">'+esc(joursEv(e))+(e.agenda?' · '+esc(e.agenda):'')+(e.lieu?' · '+esc(e.lieu):'')+'</span>'
+      + '<span class="c-n">'+pl(e.nb_photos,'photo')+(e.nb_videos?' · '+pl(e.nb_videos,'vidéo'):'')+'</span></div>';
+    h += '<div class="c-photos">'+e.apercu.map(p=>'<img loading="lazy" alt="" title="'+esc(p)+'" data-p="'+esc(p)+'" src="/vignette?p='+encodeURIComponent(p)+'">').join('')+'</div>';
+    h += '<div class="c-ligne on">'+ICO_DOSSIER+'<span>Nouveau dossier</span><input type="text" class="c-nom" aria-label="Nom du dossier" value="'+esc(e.nom)+'"><span class="c-src">dans '+esc(e.debut.slice(0,4))+'</span></div>';
+    h += '<div class="c-ligne"><span class="c-src">Photos prises dans : '+e.dossiers.slice(0,4).map(([d,n])=>esc(d.split('/').pop())+' ('+n+')').join(', ')+(e.dossiers.length>4?'…':'')+'</span></div>';
+    h += '<label class="c-ligne on" data-k="mots"><input type="checkbox" checked>'+ICO_MOT+'<span>Écrire dans les photos</span><span class="c-mots">titre « '+esc(e.titre)+' » · mots-clés : '+esc(e.mots.join(', '))+'</span></label>';
+    h += '<div class="c-pied"><button class="btn c-ignorer" type="button">'+(e.ignore?'Ne plus ignorer':'Ignorer')+'</button><button class="btn plein c-appliquer" type="button">Ranger</button></div></div>';
+    return h;
+  }).join('');
+  g.querySelectorAll('.compl').forEach(c=>{
+    const e = evts[+c.dataset.i];
+    const cb = c.querySelector('[data-k=mots] input'); cb.onchange = ()=>cb.closest('.c-ligne').classList.toggle('on', cb.checked);
+    c.querySelectorAll('.c-photos img').forEach(im=>im.onclick = ()=>api('/api/finder?p='+encodeURIComponent(im.dataset.p)));
+    c.querySelector('.c-ignorer').onclick = async ()=>{
+      await api('/api/ignorer_evenement?id='+encodeURIComponent(e.id)+(e.ignore?'&non=1':''));
+      e.ignore = !e.ignore;
+      if(e.ignore && !voirIgnoresEv){ c.classList.add('parti'); setTimeout(()=>{ c.remove(); infoEv(); }, 350); } else rendreEvenements();
+      toast(e.ignore ? 'Événement ignoré : il ne sera plus proposé' : 'Événement de nouveau proposé');
+    };
+    c.querySelector('.c-appliquer').onclick = async ()=>{
+      try{ const r = await rangerEv(c, e); if(r) toast(resumeRange(r), ()=>annulerRange([r.lot], [e])); }
+      catch(err){ toast('Erreur : '+err.message); }
+    };
+  });
+}
+async function rangerEv(c, e){
+  const nom = c.querySelector('.c-nom').value.trim();
+  if(!nom){ toast('Donne un nom au dossier'); return null; }
+  const mots = c.querySelector('[data-k=mots] input').checked;
+  c.querySelectorAll('button,input').forEach(b=>b.disabled = true);
+  c.querySelector('.c-appliquer').textContent = 'Rangement…';
+  try{
+    const r = await api('/api/ranger?id='+encodeURIComponent(e.id)+'&nom='+encodeURIComponent(nom)+'&mots='+(mots?1:0));
+    e.fait = true; c.classList.add('parti'); setTimeout(()=>{ c.remove(); infoEv(); }, 350);
+    return r;
+  }catch(err){
+    c.querySelectorAll('button,input').forEach(b=>b.disabled = false); c.querySelector('.c-appliquer').textContent = 'Ranger';
+    throw err;
+  }
+}
+function resumeRange(r){
+  return pl(r.deplaces,'fichier')+' '+(r.deplaces>1?'rangés':'rangé')+' dans « '+r.dossier.split('/').pop()+' »'+(r.mots?' · '+pl(r.mots,'photo')+' '+(r.mots>1?'annotées':'annotée'):'');
+}
+async function annulerRange(lots, liste){
+  let n = 0;
+  for(const l of lots.filter(Boolean)){ const r = await api('/api/annuler_ranger?lot='+l); n += r.faits; }
+  liste.forEach(e=>e.fait = false);
+  toast(pl(n,'fichier')+' '+(n>1?'remis':'remis')+' à leur place');
+  if(mode==='evenements') afficherEvenements();
+}
+async function toutRanger(){
+  if(enRangement) return;
+  const cartes = [...$('#grille').querySelectorAll('.compl')];
+  if(!cartes.length) return;
+  enRangement = true; $('#e-tout').disabled = true;
+  const prog = $('#prog-compl'); prog.hidden = false;
+  const lots = [], faits = []; let n = 0;
+  try{
+    for(let i=0; i<cartes.length; i++){
+      if(mode!=='evenements') break;
+      const e = evts[+cartes[i].dataset.i];
+      cartes[i].scrollIntoView({block:'nearest', behavior:'smooth'});
+      const r = await rangerEv(cartes[i], e);
+      if(r){ lots.push(r.lot); faits.push(e); n += r.deplaces; }
+      prog.firstChild.style.width = Math.round(100*(i+1)/cartes.length)+'%';
+    }
+    toast(pl(n,'fichier')+' '+(n>1?'rangés':'rangé')+' dans '+pl(faits.length,'dossier'), ()=>annulerRange(lots, faits));
+  }catch(err){
+    toast('Arrêt : '+err.message, lots.length ? ()=>annulerRange(lots, faits) : null);
+  }finally{
+    enRangement = false; if($('#e-tout')) $('#e-tout').disabled = false; prog.hidden = true;
+  }
+}
+
 async function toutAppliquer(){
   if(enApplication) return;
   const cartes = [...$('#grille').querySelectorAll('.compl')];

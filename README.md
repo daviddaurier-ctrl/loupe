@@ -11,6 +11,7 @@ Photothèque locale pour Mac : retrouver, ranger et compléter des dizaines de m
 - **Chronologie**, **Carte** (Leaflet, hors ligne), **Favoris**, **Taille** des fichiers.
 - **Doublons et photos ratées** (floues, sombres, brûlées), avec une corbeille réversible.
 - **Dates et lieux** : propose une date et un lieu aux photos qui n'en ont pas. Les propositions viennent des photos voisines, du nom du dossier (« 2012-Annecy Août ») et des photos prises le même jour. Rien n'est écrit sans validation, et tout s'annule.
+- **Événements** : range les photos d'après l'agenda (vacances, fêtes, tournages…). Les photos prises pendant un événement sont proposées dans un nouveau dossier, par exemple `2025/2025-07-Vacances en Italie-Léa Paul`, avec les prénoms des personnes reconnues. Le titre de l'événement et les prénoms sont aussi écrits dans les photos (titre et mots-clés). Rien n'est déplacé sans validation, et tout s'annule.
 - **Dater** ou **placer sur la carte** une photo à la main : la date et la position sont écrites dans le fichier (exiftool).
 - Visionneuse avec ville et mini-carte, comparaison côte à côte, préparation de photos pour l'envoi.
 - Fenêtre Mac native (WKWebView), mode clair et sombre.
@@ -22,6 +23,7 @@ Photothèque locale pour Mac : retrouver, ranger et compléter des dizaines de m
 | `serveur_recherche.py` | serveur local (Python 3.9, bibliothèque standard) sur `127.0.0.1:8766` |
 | `recherche_photos.html` | toute l'interface, en un seul fichier |
 | `completer_sherlock.py` | propositions de dates et de lieux d'après les dossiers |
+| `evenements_sherlock.py` | regroupement des photos par événement de l'agenda |
 | `gps_sherlock.py` | lecture des dates, positions et tailles de toutes les photos |
 | `visages_sherlock.py` | analyse et regroupement des visages |
 | `doublons_sherlock.py`, `mesures_sherlock.py` | doublons et photos ratées |
@@ -43,6 +45,19 @@ Il faut :
 - les deux modèles de visages d'[OpenCV Zoo](https://github.com/opencv/opencv_zoo), à placer dans `modeles/` : `face_detection_yunet_2023mar.onnx` et `face_recognition_sface_2021dec.onnx`.
 
 Lancer ensuite `bash lancer.sh` : il construit `~/Applications/Loupe.app` et l'ouvre. C'est la fenêtre qui démarre le serveur, et qui l'arrête en quittant ou quand on éjecte le disque.
+
+### Agenda
+
+Les événements sont lus dans `agenda.json`, à côté du programme (ce fichier n'est jamais publié) :
+
+```json
+{"maj": "2025-09-01T10:00", "evenements": [
+  {"id": "a1", "titre": "Vacances en Italie", "debut": "2025-07-01", "fin": "2025-07-15", "journee": true, "agenda": "Famille", "lieu": ""},
+  {"id": "b2", "titre": "Anniversaire", "debut": "2025-08-03T19:00", "fin": "2025-08-03T23:30", "journee": false, "agenda": "", "lieu": ""}
+]}
+```
+
+Pour un événement sur la journée, `fin` est exclue (comme dans Google Agenda). Les événements répétés, les vacances scolaires et les jours fériés sont ignorés. Quand plusieurs événements couvrent le même jour, le plus long donne le nom du dossier ; au-delà de 31 jours, un événement ne sert que s'il n'y a rien d'autre.
 
 ### Réglages personnels
 

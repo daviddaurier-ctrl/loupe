@@ -3,7 +3,7 @@
 #   lancer.sh          construit la fenêtre Loupe si besoin et l'ouvre (c'est elle qui démarre ensuite le serveur)
 #   lancer.sh serveur  démarre le serveur, ou le remplace s'il est d'une ancienne version (appelé par Loupe)
 URL="http://127.0.0.1:8766/"
-VERSION_ATTENDUE='"v": 20'
+VERSION_ATTENDUE='"v": 21'
 LOG="$HOME/Library/Logs/RecherchePhotos.log"
 J="$HOME/Library/Logs/SherlockLanceur.log"
 echo "$(date +%T) début $1" > "$J"

@@ -101,7 +101,7 @@ def vignette(chemin, taille):
     return out
 
 
-VERSION = 20
+VERSION = 21
 CACHE_GPS = DONNEES / "infos.json"  # par fichier : [mtime, lat, lon, date, largeur, hauteur, octets]
 VIDEOS = (".mov", ".mp4", ".m4v", ".avi", ".mts")
 etat_gps = {"statut": "", "message": ""}
@@ -636,6 +636,250 @@ def annuler_completer(id_lot):
     return {"faits": len(ecritures)}
 
 
+# ---------- ranger les photos par événement de l'agenda ----------
+AGENDA = ICI / "agenda.json"  # événements de Google Agenda, tenus à jour par Claude (jamais publié)
+HEURES = DONNEES / "heures.json"  # {chemin: [mtime, "HH:MM"]} : heure de prise de vue, lue seulement quand elle sert
+LOTS_EV = DONNEES / "evenements_annulation.json"
+IGNORES_EV = DONNEES / "evenements_ignores.json"
+_ev = {"cle": None, "res": {}}
+verrou_ranger = threading.Lock()
+
+
+def lire_json(f, defaut):
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return defaut
+
+
+def ecrire_json(f, data):
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def heures_de(rels):
+    """Heure de prise de vue (HH:MM) des photos demandées ; relue avec exiftool seulement si elle manque."""
+    inf, cache = infos(), lire_json(HEURES, {})
+    manque = [r for r in rels if r in inf and (cache.get(r) or [None])[0] != inf[r][0]]
+    if manque and exiftool():
+        import tempfile
+        for i in range(0, len(manque), 2000):
+            lot = manque[i:i + 2000]
+            with tempfile.NamedTemporaryFile("w", suffix=".args", delete=False, encoding="utf-8") as f:
+                f.write("\n".join(dans_racine(r) or "" for r in lot))
+            try:
+                out = subprocess.run([exiftool(), "-charset", "filename=utf8", "-j", "-d", "%H:%M",
+                                      "-DateTimeOriginal", "-CreateDate", "-@", f.name], capture_output=True, text=True, timeout=1800).stdout
+            finally:
+                os.unlink(f.name)
+            lus = {x["SourceFile"]: x for x in json.loads(out or "[]")}
+            for r in lot:
+                x = lus.get(dans_racine(r) or "", {})
+                h = str(x.get("DateTimeOriginal") or x.get("CreateDate") or "")
+                cache[r] = [inf[r][0], h if re.fullmatch(r"\d{2}:\d{2}", h) else ""]
+        ecrire_json(HEURES, cache)
+    return {r: (cache.get(r) or [0, ""])[1] for r in rels}
+
+
+def personnes_de(rels):
+    from collections import Counter
+    rels = set(rels)
+    vus = {(rel, n) for _, _, rel, _, n in resolution()[0] if n and rel in rels}
+    return Counter(n for _, n in vus).most_common()
+
+
+def calcul_evenements():
+    import evenements_sherlock as es
+    agenda = lire_json(AGENDA, {})
+    cle = (_infos["mtime"], len(corbeille_session), agenda.get("maj"))
+    if _ev["cle"] != cle:
+        evts, inf = agenda.get("evenements", []), infos()
+        heures = heures_de(es.jours_a_horaires(inf, evts, ANNEE_MAX))
+        res = es.propositions(inf, evts, heures, personnes_de, ANNEE_MAX, set(corbeille_session) | _infos.get("live", set()))
+        _ev.update(cle=cle, res={g["id"]: g for g in res})
+    return _ev["res"]
+
+
+def resume_evenements(tous=False):
+    ign = set(lire_json(IGNORES_EV, []))
+    l = []
+    for g in calcul_evenements().values():
+        if g["id"] in ign and not tous:
+            continue
+        x = {k: v for k, v in g.items() if k != "photos"}
+        x["ignore"] = g["id"] in ign
+        x["apercu"] = [r for r in g["photos"] if not r.lower().endswith(VIDEOS)][:8]
+        l.append(x)
+    maj = lire_json(AGENDA, {}).get("maj", "")
+    return {"evenements": l, "agenda": maj, "sans_agenda": not AGENDA.exists()}
+
+
+def nom_valide(nom):
+    nom = re.sub(r"[/\\:]", "-", nom).strip(" .")
+    if not nom or nom.startswith("."):
+        raise Requete("nom de dossier invalide")
+    return nom[:180]
+
+
+def args_mots(titre, mots, jpeg):
+    a = [f"-XMP-dc:Title={titre}"]
+    for m in mots:
+        a += [f"-XMP-dc:Subject-={m}", f"-XMP-dc:Subject+={m}"]
+        if jpeg:
+            a += [f"-IPTC:Keywords-={m}", f"-IPTC:Keywords+={m}"]
+    if jpeg:
+        a += ["-IPTC:CodedCharacterSet=UTF8", f"-IPTC:ObjectName={titre[:64]}"]
+    return a
+
+
+def lire_mots(chemins):
+    if not chemins:
+        return {}
+    r = subprocess.run([exiftool(), "-j", "-XMP-dc:Title", "-XMP-dc:Subject", "-IPTC:Keywords", "-IPTC:ObjectName", "--", *chemins],
+                       capture_output=True, text=True, timeout=1800)
+    return {x["SourceFile"]: x for x in json.loads(r.stdout or "[]")}
+
+
+def en_liste(v):
+    return [] if v is None else [str(x) for x in v] if isinstance(v, list) else [str(v)]
+
+
+def deplacer_refs(paires):
+    """Après un déplacement : infos.json, visages, favoris et heures suivent les fichiers (ancien chemin -> nouveau)."""
+    if not paires:
+        return
+    with verrou_gps:
+        cache = lire_json(CACHE_GPS, {})
+        for a, b in paires:
+            if a in cache:
+                cache[b] = cache.pop(a)
+        ecrire_json(CACHE_GPS, cache)
+    h = lire_json(HEURES, {})
+    for a, b in paires:
+        if a in h:
+            h[b] = h.pop(a)
+    ecrire_json(HEURES, h)
+    if VIS_DB.exists():
+        db = base_vis()
+        db.executemany("UPDATE photos SET rel=? WHERE rel=?", [(b, a) for a, b in paires])
+        db.executemany("UPDATE visages SET rel=? WHERE rel=?", [(b, a) for a, b in paires])
+        db.commit()
+    with verrou_fav:
+        fav = favoris()
+        if fav & {a for a, _ in paires}:
+            d = dict(paires)
+            (DONNEES / "favoris.json").write_text(json.dumps(sorted(d.get(r, r) for r in fav), ensure_ascii=False))
+
+
+def vider_dossiers(dossiers):
+    """Supprime les dossiers devenus vides (un .DS_Store seul compte comme vide) ; renvoie ceux supprimés."""
+    faits = []
+    for rel in sorted(set(dossiers), key=len, reverse=True):
+        p = os.path.join(RACINE, rel)
+        try:
+            restes = [f for f in os.listdir(p) if f != ".DS_Store"]
+            if rel and not restes:
+                if os.path.exists(os.path.join(p, ".DS_Store")):
+                    os.remove(os.path.join(p, ".DS_Store"))
+                os.rmdir(p)
+                faits.append(rel)
+        except OSError:
+            pass
+    return faits
+
+
+def ranger(id_ev, nom, avec_mots):
+    if etat_vis["statut"] == "en cours" or etat_gps["statut"] == "en cours":
+        raise RuntimeError("une analyse des photos est en cours, réessaie quand elle est finie")
+    if avec_mots and not exiftool():
+        threading.Thread(target=installer_exiftool, daemon=True).start()
+        raise RuntimeError("exiftool s'installe, réessaie dans une minute")
+    g = calcul_evenements().get(id_ev)
+    if not g:
+        raise Requete("événement inconnu")
+    nom = nom_valide(nom)
+    dest_rel = os.path.join(g["debut"][:4], nom)
+    with verrou_ranger:
+        # chaque photo emmène sa vidéo de Live Photo (même nom, même dossier)
+        fichiers = list(g["photos"])
+        deja = set(fichiers)
+        inf = infos()
+        for r in g["photos"]:
+            base = os.path.splitext(r)[0]
+            for ext in VIDEOS + tuple(e.upper() for e in VIDEOS):
+                if base + ext in inf and base + ext not in deja:
+                    fichiers.append(base + ext); deja.add(base + ext)
+        lot = {"dest": dest_rel, "deplaces": [], "mots": {}, "dossiers": []}
+        photos = [r for r in fichiers if not r.lower().endswith(VIDEOS) and dans_racine(r)]
+        if avec_mots and photos:
+            chemins = [dans_racine(r) for r in photos]
+            avant = lire_mots(chemins)
+            ecrire_lot({c: args_mots(g["titre"], g["mots"], c.lower().endswith((".jpg", ".jpeg"))) for c in chemins})
+            for r, c in zip(photos, chemins):
+                x = avant.get(c, {})
+                lot["mots"][r] = [x.get("Title"), en_liste(x.get("Subject")), en_liste(x.get("Keywords")), x.get("ObjectName")]
+        os.makedirs(os.path.join(RACINE, dest_rel), exist_ok=True)
+        sources = set()
+        for r in fichiers:
+            src = dans_racine(r)
+            if not src or not os.path.exists(src):
+                continue
+            if os.path.dirname(r) == dest_rel:
+                continue
+            b, ext = os.path.splitext(os.path.basename(r))
+            dst_rel, n = os.path.join(dest_rel, b + ext), 2
+            while os.path.exists(os.path.join(RACINE, dst_rel)):
+                dst_rel, n = os.path.join(dest_rel, f"{b} {n}{ext}"), n + 1
+            shutil.move(src, os.path.join(RACINE, dst_rel))
+            lot["deplaces"].append([r, dst_rel])
+            sources.add(os.path.dirname(r))
+        lot["mots"] = {dict(lot["deplaces"]).get(r, r): v for r, v in lot["mots"].items()}
+        deplacer_refs(lot["deplaces"])
+        lot["dossiers"] = vider_dossiers(sources)
+        lots = lire_json(LOTS_EV, {})
+        id_lot = str(int(time.time() * 1000))
+        lots[id_lot] = lot
+        for k in sorted(lots)[:-30]:
+            del lots[k]
+        ecrire_json(LOTS_EV, lots)
+    threading.Thread(target=maj_index, daemon=True).start()  # la recherche suit les nouveaux chemins
+    return {"lot": id_lot, "deplaces": len(lot["deplaces"]), "mots": len(lot["mots"]), "dossier": dest_rel}
+
+
+def annuler_ranger(id_lot):
+    lots = lire_json(LOTS_EV, {})
+    lot = lots.get(id_lot)
+    if not lot:
+        raise Requete("rien à annuler")
+    with verrou_ranger:
+        retour = []
+        for a, b in lot["deplaces"]:
+            src = os.path.join(RACINE, b)
+            if os.path.exists(src) and not os.path.exists(os.path.join(RACINE, a)):
+                os.makedirs(os.path.dirname(os.path.join(RACINE, a)), exist_ok=True)
+                shutil.move(src, os.path.join(RACINE, a))
+                retour.append([b, a])
+        deplacer_refs(retour)
+        chemin_de = {b: a for b, a in retour}
+        ecritures = {}
+        for r, (titre, sujets, mots, objet) in lot["mots"].items():
+            c = dans_racine(chemin_de.get(r, r))
+            if not c or not os.path.exists(c):
+                continue
+            a = [f"-XMP-dc:Title={titre or ''}", "-XMP-dc:Subject="] + [f"-XMP-dc:Subject+={m}" for m in sujets]
+            if c.lower().endswith((".jpg", ".jpeg")):
+                a += ["-IPTC:Keywords="] + [f"-IPTC:Keywords+={m}" for m in mots] + [f"-IPTC:ObjectName={objet or ''}"]
+            ecritures[c] = a
+        if ecritures and exiftool():
+            ecrire_lot(ecritures)
+        vider_dossiers([lot["dest"]])
+        del lots[id_lot]
+        ecrire_json(LOTS_EV, lots)
+    threading.Thread(target=maj_index, daemon=True).start()
+    return {"faits": len(retour)}
+
+
 def doublons(annees, seuil):
     if not PY_NUMPY.exists():
         raise RuntimeError("outil d'analyse absent (.tri_photos_venv)")
@@ -914,7 +1158,7 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # la page a été fermée ou a changé avant la fin de l'envoi
 
-    MODIFIANTES = {"/api/corbeille", "/api/restaurer", "/api/placer", "/api/annuler_gps", "/api/dater", "/api/annuler_date", "/api/completer", "/api/annuler_completer", "/api/ignorer_dossier", "/api/nommer", "/api/nommer_visages", "/api/finder",
+    MODIFIANTES = {"/api/corbeille", "/api/restaurer", "/api/placer", "/api/annuler_gps", "/api/dater", "/api/annuler_date", "/api/completer", "/api/annuler_completer", "/api/ignorer_dossier", "/api/ranger", "/api/annuler_ranger", "/api/ignorer_evenement", "/api/nommer", "/api/nommer_visages", "/api/finder",
                    "/api/ouvrir", "/api/favori", "/api/envoi", "/api/maj_index"}
 
     def do_GET(self):
@@ -1020,6 +1264,17 @@ class H(BaseHTTPRequestHandler):
             return self.envoyer(200, completer(a["dossier"], a.get("dates") == "1", a.get("lieux") == "1", df, lf))
         if chemin == "/api/annuler_completer":
             return self.envoyer(200, annuler_completer(a.get("lot", "")))
+        if chemin == "/api/evenements":
+            return self.envoyer(200, resume_evenements(bool(a.get("tous"))))
+        if chemin == "/api/ranger":
+            return self.envoyer(200, ranger(a.get("id", ""), a.get("nom", ""), a.get("mots") == "1"))
+        if chemin == "/api/annuler_ranger":
+            return self.envoyer(200, annuler_ranger(a.get("lot", "")))
+        if chemin == "/api/ignorer_evenement":
+            ign = set(lire_json(IGNORES_EV, []))
+            (ign.discard if a.get("non") else ign.add)(a.get("id", ""))
+            ecrire_json(IGNORES_EV, sorted(ign))
+            return self.envoyer(200, {"ok": True})
         if chemin == "/api/ignorer_dossier":
             ign = ignores()
             (ign.discard if a.get("non") else ign.add)(a["dossier"])
@@ -1107,6 +1362,6 @@ if __name__ == "__main__":
     threading.Thread(target=scanner_visages, daemon=True).start()  # visages des nouvelles photos
     ThreadingHTTPServer.request_queue_size = 128  # beaucoup de vignettes demandées d'un coup
     ThreadingHTTPServer.daemon_threads = True
-    import completer_sherlock  # noqa: F401  (chargé maintenant : plus rien à lire sur le disque ensuite)
+    import completer_sherlock, evenements_sherlock  # noqa: F401  (chargés maintenant : plus rien à lire sur le disque ensuite)
     os.chdir(Path.home())  # le dossier courant ne doit pas être sur le disque photo, sinon il ne s'éjecte pas
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
